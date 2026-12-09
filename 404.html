@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rambam Yad has moved</title>
+<meta name="robots" content="noindex">
+<link rel="manifest" href="/rambam-schedule/manifest.webmanifest">
+<meta name="theme-color" content="#1f4e79">
+<link rel="icon" type="image/png" sizes="192x192" href="/rambam-schedule/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/rambam-schedule/icons/apple-touch-icon.png">
+<style>
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+         background: #f5f6f8; color: #222; line-height: 1.5; }
+  header { background: #1f4e79; color: #fff; padding: calc(18px + env(safe-area-inset-top, 0px)) 24px 18px; }
+  header h1 { margin: 0; font-size: 22px; }
+  main { max-width: 620px; margin: 0 auto; padding: 20px 24px calc(30px + env(safe-area-inset-bottom, 0px)); }
+  .card { background: #fff; border: 1px solid #cfd6dd; border-radius: 8px; padding: 16px 18px; margin-bottom: 16px; }
+  .card h2 { margin: 0 0 6px; font-size: 17px; }
+  a.go { display: inline-block; margin-top: 6px; padding: 12px 18px; border-radius: 6px; background: #1f4e79;
+         color: #fff; text-decoration: none; font-weight: 600; }
+  ol { padding-left: 20px; margin: 6px 0 0; }
+  .muted { color: #555; font-size: 14px; }
+</style>
+</head>
+<body>
+<header><h1>Rambam Yad has moved</h1></header>
+<main>
+  <div class="card">
+    <p style="margin-top:0">The learning schedule now lives at <strong>rambam.shteig.ing</strong>. Sign in there
+      with GitHub to keep your completed days and settings on every device.</p>
+    <a class="go" id="go" href="https://rambam.shteig.ing/">Open rambam.shteig.ing</a>
+  </div>
+  <div class="card">
+    <h2>On an iPhone or iPad home screen</h2>
+    <p class="muted" style="margin:0">A home-screen app can't follow a move, so add the new one:</p>
+    <ol>
+      <li>Open <strong>rambam.shteig.ing</strong> in Safari, tap Share, then <strong>Add to Home Screen</strong>.</li>
+      <li>Open the new app and sign in with GitHub.</li>
+      <li>Delete this old icon.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>Your progress</h2>
+    <p class="muted" style="margin:0">If you synced the old app to a GitHub gist, sign in at the new address and use
+      <strong>Import from my old gist</strong> in the account menu. Otherwise set your start date and tick off
+      the days you've learned.</p>
+  </div>
+</main>
+<script>
+/* The same page answers every old address: point at the same file at the new address. */
+var path = location.pathname.replace(/^\/rambam-schedule/, '') || '/';
+var next = 'https://rambam.shteig.ing' + (path === '/index.html' || path === '/404.html' ? '/' : path);
+document.getElementById('go').href = next;
+
+/* Remove the old app's offline copy (only this app's: other sites share this origin). */
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then(function (rs) {
+    rs.forEach(function (r) { if (new URL(r.scope).pathname.indexOf('/rambam-schedule/') === 0) r.unregister(); });
+  }).catch(function () {});
+}
+if (window.caches) {
+  caches.keys().then(function (ks) {
+    ks.forEach(function (k) { if (/^rambam-/.test(k)) caches.delete(k); });
+  }).catch(function () {});
+}
+
+/* In a browser tab, just go there; the home-screen app stays to show how to add the new one. */
+var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+if (!standalone) setTimeout(function () { location.replace(next); }, 1500);
+</script>
+</body>
+</html>
