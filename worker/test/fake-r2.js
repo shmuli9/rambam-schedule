@@ -1,13 +1,15 @@
 // An in-memory stand-in for an R2 bucket binding: just the calls the Worker makes
-// (get, head, put with onlyIf, delete, list), with R2's semantics for each.
+// (get, head, put with onlyIf, delete, list), with R2's semantics for each. As in R2, an
+// object's ETag is the MD5 of its content, so saving identical content keeps the same ETag.
 
-let etagCounter = 0;
+import { createHash } from "node:crypto";
 
 class FakeObject {
-  constructor(key, value, etag) {
+  constructor(key, value, etag, customMetadata = {}) {
     this.key = key;
     this.value = value;
     this.etag = etag;
+    this.customMetadata = customMetadata;
     this.httpEtag = `"${etag}"`;
   }
   async text() { return this.value; }
@@ -26,7 +28,8 @@ export class FakeR2 {
     const only = options.onlyIf ?? {};
     if (only.etagDoesNotMatch === "*" && current) return null;
     if (only.etagMatches !== undefined && (!current || current.etag !== only.etagMatches)) return null;
-    const obj = new FakeObject(key, typeof value === "string" ? value : String(value), `etag${++etagCounter}`);
+    const text = typeof value === "string" ? value : String(value);
+    const obj = new FakeObject(key, text, createHash("md5").update(text).digest("hex"), options.customMetadata ?? {});
     this.objects.set(key, obj);
     return obj;
   }
@@ -35,12 +38,14 @@ export class FakeR2 {
     for (const k of Array.isArray(keys) ? keys : [keys]) this.objects.delete(k);
   }
 
-  async list({ prefix = "", cursor, limit = 1000 } = {}) {
+  async list({ prefix = "", cursor, limit = 1000, include = [] } = {}) {
     const all = [...this.objects.keys()].filter((k) => k.startsWith(prefix)).sort();
     const start = cursor ? Number(cursor) : 0;
     const page = all.slice(start, start + limit);
     const truncated = start + limit < all.length;
-    return { objects: page.map((key) => ({ key })), truncated, cursor: truncated ? String(start + limit) : undefined };
+    const objects = page.map((key) =>
+      include.includes("customMetadata") ? { key, customMetadata: this.objects.get(key).customMetadata } : { key });
+    return { objects, truncated, cursor: truncated ? String(start + limit) : undefined };
   }
 
   keys(prefix = "") { return [...this.objects.keys()].filter((k) => k.startsWith(prefix)); }
