@@ -1206,7 +1206,9 @@ def write_html(entries, params, out_path):
   a.rf { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
   a.rf:hover { color: var(--head); }
   #txm { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.5); display: flex;
-         align-items: center; justify-content: center; padding: 16px; }
+         align-items: center; justify-content: center;
+         /* keep clear of the status bar, notch and home indicator in the installed app */
+         padding: calc(16px + var(--st)) calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl)); }
   #txm[hidden] { display: none; }
   .txbox { background:#fff; border-radius: 12px; width: min(760px, 100%); max-height: 100%;
            display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,.35); overflow: hidden; }
@@ -1277,8 +1279,10 @@ def write_html(entries, params, out_path):
   #txB.allNotes .glnote[hidden] { display: block; }
   #txB.allNotes .fnote[hidden] { display: block; }
   @media (max-width: 600px) {
+    /* full screen: the blue header runs up under the status bar, its contents below it */
     #txm { padding: 0; }
     .txbox { border-radius: 0; height: 100%; }
+    .txhead { padding: calc(12px + var(--st)) calc(16px + var(--sr)) 12px calc(16px + var(--sl)); }
     #txB { padding-left: 12px; padding-right: 12px; }
     .txbar { padding: 8px 12px; }
   }
