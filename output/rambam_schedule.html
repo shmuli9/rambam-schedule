@@ -15,13 +15,19 @@
 <style>
   :root { --grey:#d9d9d9; --blue:#ddebf7; --head:#1f4e79; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background:#f5f6f8; }
+  /* iOS 26 colours the status bar from the page's background (it ignores theme-color), so the
+     page behind everything is the header's blue; body keeps the light grey */
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--head); }
   button, input, select { font-family: inherit; }
   body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; margin: 0;
-         background:#f5f6f8; color:#222; touch-action: manipulation; }
+         background:#f5f6f8; color:#222; touch-action: manipulation; min-height: 100vh; }
   /* notch / home-indicator / landscape-rounded-corner safe areas */
   :root { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
           --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); }
+  /* the installed app draws under the status bar: a solid blue strip there (zero high in a browser
+     tab), so whatever scrolls or opens beneath it never shows through */
+  body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: var(--st);
+                 background: var(--head); z-index: 60; pointer-events: none; }
   header { background: var(--head); color:#fff;
            padding: calc(14px + var(--st)) calc(20px + var(--sr)) 14px calc(20px + var(--sl)); }
   header h1 { margin:0; font-size: 20px; }
@@ -262,7 +268,8 @@
     #txm { display: none !important; }
     #todayBtn { display: none !important; }
     @page { size: A4 landscape; margin: 10mm; }
-    body { background:#fff; }
+    html, body { background:#fff; }
+    body::before { display: none; }
     .controls, .panel, header .sub button { display: none !important; }
     header { background:#fff; color:#000; padding: 0 0 4px; }
     header .sub { color:#444; }
