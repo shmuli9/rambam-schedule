@@ -6,8 +6,7 @@
 
 import { createApi } from "./api.js";
 import { createSync } from "./sync.js";
-import { compatible, recordFromOldProgress } from "./record.js";
-import { gistIdFrom, readOldProgress } from "./gist.js";
+import { compatible } from "./record.js";
 
 const CSS = `
   .acct-panel { flex-basis: 100%; max-height: min(70vh, 520px); overflow: auto; font-size: 14px;
@@ -17,8 +16,6 @@ const CSS = `
   .acct-panel .muted { color: #555; }
   .acct-panel .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
   .acct-panel button { min-height: 36px; }
-  .acct-panel input[type=url] { flex: 1 1 220px; min-width: 0; padding: 6px 8px; border: 1px solid #bbb;
-    border-radius: 4px; font-size: 14px; }
   .acct-panel ul { list-style: none; margin: 8px 0 0; padding: 0; max-height: 220px; overflow: auto; }
   .acct-panel li { margin: 4px 0; }
   .acct-panel li button { width: 100%; text-align: left; }
@@ -116,12 +113,12 @@ export function attach(page) {
   const signIn = () => { location.href = api.signInUrl(location.pathname + location.search); };
 
   // ---- the panel ---------------------------------------------------------------------------
-  let view = "main";            // main | restore | import
+  let view = "main";            // main | restore
   let viewState = {};
 
   function render() {
     const s = sync.status();
-    panel.replaceChildren(...(view === "restore" ? restoreView() : view === "import" ? importView() : mainView(s)));
+    panel.replaceChildren(...(view === "restore" ? restoreView() : mainView(s)));
   }
 
   function mainView(s) {
@@ -133,7 +130,6 @@ export function attach(page) {
         el("div", { className: "row" }, el("button", { className: "primary", onclick: signIn }, "Sign in with GitHub")),
       ];
     }
-    const empty = (sync.current()?.days.length ?? 0) === 0;
     const out = [
       el("h3", {}, s.login ? `Signed in as ${s.login}` : "Signed in"),
       el("p", { className: s.kind === "error" || s.kind === "needs-update" ? "err" : "muted" }, statusLine(s)),
@@ -142,7 +138,6 @@ export function attach(page) {
     if (s.kind !== "needs-update") {
       out.push(el("div", { className: "row" },
         el("button", { onclick: () => { view = "restore"; viewState = {}; render(); loadBackups(); } }, "Restore a backup"),
-        empty && el("button", { onclick: () => { view = "import"; viewState = {}; render(); } }, "Import from my old gist"),
         el("button", { onclick: download }, "Download my data")));
     }
     out.push(el("div", { className: "row" },
@@ -189,59 +184,6 @@ export function attach(page) {
     } catch (e) {
       viewState = { ...viewState, error: e.message?.startsWith("This") ? e.message : "Couldn't restore that backup. Try again." };
     }
-    render();
-  }
-
-  // ---- import from the old app's gist ------------------------------------------------------
-  function importView() {
-    const input = el("input", { type: "url", placeholder: "https://gist.github.com/you/…", value: viewState.link ?? "",
-      autocapitalize: "off", spellcheck: false });
-    const out = [el("h3", {}, "Import from my old gist"),
-      el("p", { className: "muted" }, "Paste the link of the private gist the old app synced to. " +
-        "Find it at gist.github.com, signed in to GitHub: it holds rambam-progress.json. The gist itself isn't changed."),
-      el("div", { className: "row" }, input, el("button", { onclick: () => readGist(input.value) }, "Read it"))];
-    if (viewState.error) out.push(el("p", { className: "err" }, viewState.error));
-    if (viewState.busy) out.push(el("p", {}, "Reading…"));
-    if (viewState.record) {
-      const d = viewState.record.days, k = d.length;
-      const settings = viewState.record.settings;
-      out.push(el("p", {}, `${k} completed day${k === 1 ? "" : "s"}, ${prettyDay(d[0].iso)} – ${prettyDay(d[k - 1].iso)}. ` +
-        `Your schedule would start on ${prettyDay(settings.start)}, at ${settings.effort} effort/day, with the difficulty set shown on the page now.`),
-        el("div", { className: "row" }, el("button", { className: "primary", onclick: importNow }, "Move them into my Record")));
-    }
-    out.push(el("div", { className: "row" }, el("button", { onclick: back }, "Back")));
-    return out;
-  }
-
-  async function readGist(link) {
-    const id = gistIdFrom(link);
-    viewState = { link };
-    if (!id) {
-      viewState.error = "That isn't a gist link. It looks like https://gist.github.com/<you>/<a long code>.";
-      return render();
-    }
-    viewState.busy = true;
-    render();
-    try {
-      const old = await readOldProgress(id);
-      if (old?.n !== page.n) throw new Error("That progress was made for a different list of perakim, so it can't be imported as it is.");
-      if (!old.days?.length) throw new Error("That gist has no completed days.");
-      const { effort, wset } = sync.current().settings;
-      viewState = { link, record: recordFromOldProgress(old, { effort, wset }) };
-    } catch (e) {
-      viewState = { link, error: e.message };
-    }
-    render();
-  }
-
-  async function importNow() {
-    if ((sync.current()?.days.length ?? 0) > 0) {
-      viewState = { error: "Your Record already has completed days, so nothing was imported." };
-      return render();
-    }
-    await sync.replace(viewState.record);
-    view = "main";
-    viewState = { message: `Imported ${viewState.record.days.length} completed days.` };
     render();
   }
 

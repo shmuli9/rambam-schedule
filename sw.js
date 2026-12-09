@@ -6,7 +6,7 @@
  * immediately and the cached copy is only the offline fallback; everything else
  * is stale-while-revalidate.  Bump CACHE to purge old files.  Paths are relative so it works under a GitHub Pages sub-path.
  */
-const CACHE = 'rambam-yad-v6';
+const CACHE = 'rambam-yad-v7';
 /* The Hebrew text (texts/*.json, ~12 MB, 3 MB gzipped), the English translation (texts_en/*.json,
  * ~17 MB) and Steinsaltz's glosses fetched from Sefaria live in their own cache:
  * each file is stored on first use (nothing is fetched ahead), read cache-first, and bumping CACHE
@@ -20,7 +20,6 @@ const PRECACHE = [
   './app/account.js',
   './app/api.js',
   './app/device.js',
-  './app/gist.js',
   './app/record.js',
   './app/sync.js',
   './icons/icon-192.png',

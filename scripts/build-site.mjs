@@ -3,7 +3,7 @@
 //
 //   node scripts/build-site.mjs
 
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import { cpSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,9 +20,6 @@ mkdirSync(OUT, { recursive: true });
 for (const f of FILES) cpSync(join(ROOT, f), join(OUT, f));
 for (const d of DIRS) cpSync(join(ROOT, d), join(OUT, d), { recursive: true, filter: (src) => !skip(src) });
 
-// Phase 0 only: the sign-in test page, installable on its own from /phase0.html.
-const PHASE0 = join(ROOT, "worker", "phase0");
-if (existsSync(PHASE0)) cpSync(PHASE0, OUT, { recursive: true });
 
 let files = 0, bytes = 0, largest = 0;
 (function walk(dir) {

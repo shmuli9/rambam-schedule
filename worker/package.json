@@ -8,6 +8,6 @@
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
     "build": "node ../scripts/build-site.mjs",
-    "dev": "node ../scripts/build-site.mjs && wrangler dev --local --var DEV_SIGNIN:1"
+    "dev": "node ../scripts/build-site.mjs && wrangler dev --local --var DEV_SIGNIN:1 --port 8796"
   }
 }

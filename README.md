@@ -7,8 +7,10 @@ faster (more perakim/day) and hard sections go slower (partial perakim).
 
 Skips Shabbos, Erev Shabbos, Yom Tov, Erev Yom Tov and Tisha B'Av.
 
-**Live copy:** <https://shmuli9.github.io/rambam-schedule/> — the interactive
-schedules served straight from this repo by GitHub Pages.
+**Live:** <https://rambam.shteig.ing> — the interactive schedule, served from this
+repo by a Cloudflare Worker. Sign in with GitHub to keep your completed days and
+settings on every device (see [Sign-in, sync and hosting](#sign-in-sync-and-hosting)).
+The old address, `shmuli9.github.io/rambam-schedule`, shows a "moved" page.
 
 ## Your current schedule
 
@@ -101,7 +103,7 @@ weight). It agrees only moderately with the full basket (Spearman 0.73) and, lik
 it, hardly at all with the hand weights. Use `--proxy --proxy-basket core`
 (weights in `data/proxy_weights_core.csv`).
 
-**In the HTML.** Both interactive pages have a *Difficulty* selector: hand
+**In the HTML.** The interactive schedule has a *Difficulty* selector: hand
 weights, hand × commentary (39), hand × core commentary (4), or *core commentary
 only* (ignores the hand weights entirely; hilchot with too little commentary data
 still use their hand weight, `--proxy-basket core-only`). Each row's Weight column
@@ -109,7 +111,8 @@ shows the weight applied to every line of that day, with the hand weight in grey
 whenever it differs. Switching it
 re-paces the remaining days (completed days are kept) so you can see how the
 schedule moves. Total effort is held equal across the options, so the
-effort/day scale stays comparable. The choice is remembered in localStorage.
+effort/day scale stays comparable. The choice is saved with the other schedule
+settings (in your Record once you sign in).
 
 Enable it for the static XLSX/PDF/ICS outputs with `--proxy`:
 
@@ -209,8 +212,10 @@ remain the place to encode "this is mathematically dense".
 - `data/rambam.json` — cached Sefaria data.
 - `manifest.webmanifest`, `sw.js`, `icons/`, `make_icons.py` — make the site an
   installable, offline-capable PWA (see below).
-- `index.html` — landing page (the GitHub Pages root) linking both interactive
-  schedules and their XLSX/PDF/ICS downloads.
+- `index.html` — landing page linking the interactive schedule and the
+  XLSX/PDF/ICS downloads (default pace and 1,000/day).
+- `app/` — the page's sign-in and sync modules; `worker/` — the Cloudflare Worker
+  (see [Sign-in, sync and hosting](#sign-in-sync-and-hosting)).
 - `output/rambam_schedule.xlsx` — Schedule sheet (one row per day) + Summary.
 - `output/rambam_schedule.pdf` — landscape PDF with Hebrew.
 - `output/rambam_schedule.html` — self-contained interactive table. Its
@@ -347,19 +352,55 @@ PDF Hebrew rendering uses `C:\Windows\Fonts\arial.ttf` (falls back to DejaVu).
 
 ## Install as an app (PWA)
 
-Served over HTTPS (the GitHub Pages site) the pages can be installed from the
+Served over HTTPS (rambam.shteig.ing) the pages can be installed from the
 browser's *Install* / *Add to Home Screen* menu and then work fully offline. The
-service worker (`sw.js`) precaches the landing page, both interactive schedules,
-the manifest and icons, and serves everything stale-while-revalidate, so a
-redeploy appears on the visit after the one that downloads it. Progress, effort
-and difficulty choices live in localStorage as before. Opening a page from disk
-(`file://`) simply skips the service worker. On phones (width up to 760 px) the table becomes one card per day, the page
+service worker (`sw.js`) precaches the landing page, the schedule, the `app/`
+modules, the manifest and icons. Pages and `app/` modules are network-first (a
+redeploy shows at once; the cached copy is the offline fallback); everything else
+is stale-while-revalidate. It never touches `/api/`. Opening a page from disk
+(`file://`) skips the service worker and the account menu, and keeps progress in
+that browser only. On phones (width up to 760 px) the table becomes one card per day, the page
 itself scrolls, controls stack with 44 px touch targets and 16 px inputs (so iOS
 doesn't zoom on focus), the search/filter/export controls fold behind one button,
 and the layout respects the notch and home indicator (`viewport-fit=cover`). A
 floating **Today** button jumps to today's learning, and the installed app opens
 there automatically. Restyle the icon with
 `python make_icons.py`; bump `CACHE` in `sw.js` only to purge old files.
+
+## Sign-in, sync and hosting
+
+The design, and why, is in [docs/cloudflare/design.md](docs/cloudflare/design.md),
+with the decisions in [docs/adr/](docs/adr/) and the terms in [GLOSSARY.md](GLOSSARY.md).
+
+- **Guests and Learners.** Anyone can use the schedule without signing in; their
+  completed days and settings stay in that browser. **Sign in with GitHub** (the
+  account button) and they are kept in your **Record**, one JSON document per
+  Learner in the `rambam-data` R2 bucket, so every device you sign in on shows
+  the same schedule. A device stays signed in until it goes a year unused.
+- **Syncing.** A change is saved a couple of seconds later, and the app fetches
+  the Record when it opens and when it comes back on screen. Offline changes wait
+  on the device. If two devices both only ticked forward, the longer run is kept;
+  otherwise the Record wins and the other device says so.
+- **Backups.** Each day keeps the Record as it was at the end of that day, for 90
+  days. **Restore a backup** in the account menu brings back completed days and
+  settings together (on every device). "Clear progress" can be undone by restoring
+  the previous day.
+- **Adding a Learner:** send them the link; anyone with a GitHub account gets their
+  own empty Record. To limit sign-in to certain people, set `ALLOWED_GITHUB_USERS`
+  (comma-separated GitHub usernames) in `worker/wrangler.toml`.
+- **Removing a Learner:** not scripted yet. Their sign-ins and data live under
+  `learners/<learnerId>/` and `backups/<learnerId>/` in R2 (the id is in
+  `index/github/<github id>`); delete those in the Cloudflare dashboard.
+- **Deploys.** Every push to `main` runs the tests and deploys the Worker and the
+  site from GitHub Actions (`.github/workflows/deploy.yml`), with a token that can
+  update only the `rambam` Worker (ADR 0003). The address and the
+  `GITHUB_CLIENT_SECRET` secret were set up by hand and deploys never touch them.
+  The deployed site is exactly the committed files: run `generate_schedule.py`
+  and commit its output first.
+- **Running it locally:** `cd worker && npm ci && npm run dev`, then open
+  `http://localhost:8796/output/rambam_schedule.html` (not 8787: finances uses that, and its service
+  worker would answer). **Sign in** there signs in a
+  test Learner without GitHub (only on localhost). Tests: `npm test`.
 
 ### Hebrew text per day (and offline)
 

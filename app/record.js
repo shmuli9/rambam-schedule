@@ -111,21 +111,3 @@ export function resolveConflict(base, mine, theirs) {
 export function compatible(record, n) {
   return record && record.v === RECORD_VERSION && record.n === n;
 }
-
-/**
- * Builds a Record from the old app's completed days ({n, t, days}, as kept in localStorage under
- * rambam-yad-progress-v1 and in the gist's rambam-progress.json). The old app never synced
- * schedule settings, so they are passed in; `start` defaults to the first completed day.
- */
-export function recordFromOldProgress(old, { start, effort, wset }) {
-  if (!isPlainObject(old) || !Array.isArray(old.days)) throw new Error("Not progress from the old app");
-  const record = {
-    v: RECORD_VERSION,
-    n: old.n,
-    settings: { start: start ?? old.days[0]?.iso, effort: Number(effort), wset },
-    days: old.days.map((d) => ({ iso: d.iso, items: d.items })),
-  };
-  const problems = recordProblems(record);
-  if (problems.length) throw new Error(`The old progress doesn't make a valid Record: ${problems.slice(0, 3).join("; ")}`);
-  return record;
-}

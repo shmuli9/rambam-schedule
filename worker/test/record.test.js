@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { handle } from "../src/index.js";
-import { recordFromOldProgress, recordProblems } from "../../app/record.js";
+import { recordProblems } from "../../app/record.js";
 import { FakeR2 } from "./fake-r2.js";
 
 const ORIGIN = "https://rambam.shteig.ing";
@@ -48,17 +48,6 @@ test("malformed Records are described, not accepted", () => {
     const problems = recordProblems(r);
     assert.ok(problems.some((p) => pattern.test(p)), `${JSON.stringify(r)?.slice(0, 80)} -> ${problems}`);
   }
-});
-
-test("the old app's progress (localStorage or gist) converts to a Record", () => {
-  const old = { n: 1022, t: 1796689351368, days: record(41).days };
-  const r = recordFromOldProgress(old, { effort: "788", wset: "hand" });
-  assert.deepEqual(r.settings, { start: "2026-10-12", effort: 788, wset: "hand" });
-  assert.equal(r.days.length, 41);
-  assert.equal("t" in r, false, "device clocks are dropped");
-  assert.deepEqual(recordProblems(r), []);
-  assert.throws(() => recordFromOldProgress({ n: 1022 }, { effort: 788, wset: "hand" }), /Not progress/);
-  assert.throws(() => recordFromOldProgress({ n: 1022, days: [{ iso: "x", items: [] }] }, { effort: 788, wset: "hand" }), /valid Record/);
 });
 
 // ---- the API ------------------------------------------------------------------------------

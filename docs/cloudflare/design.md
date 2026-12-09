@@ -155,7 +155,6 @@ app/                       client modules: plain ES modules, no build step, test
   record.js                Record shape, validation, the conflict rule; pure, shared with the Worker
   device.js                the device's storage: guest data, the signed-in Learner's copy
   sync.js                  when to sync, compare-and-swap, retries, status
-  gist.js                  "Import from my old gist": reads the old app's progress (removed in Phase 4)
   account.js               the account menu, and the glue between the page and sync.js
 worker/
   wrangler.toml            assets, run_worker_first ["/api/*"], R2 binding; no routes (the address is attached by hand, ADR 0003)
@@ -305,7 +304,8 @@ The device keeps its own copy, plus the **base**: the version and content it las
   - **"Sign in with GitHub"**, or your GitHub username once signed in;
   - **sync status**;
   - **Restore a backup:** pick a date. This brings back completed days and schedule settings;
-  - **Import from my old gist**, while the Record has no completed days (section 10);
+  - **Import from my old gist**, while the Record has no completed days (section 10; removed in
+    Phase 4);
   - **Download my data**;
   - **Sign out all other devices**;
   - **Sign out**.
@@ -440,8 +440,15 @@ Each phase ends with a check.
 - **Phase 3: switch** (section 10).
   - **Check:** the counts match, and the phone and the laptop show the same completed days and
     future days.
+- **Phase 3 results (2026-12-09):** on the iPhone, the new home-screen app signed in and imported the
+  gist: the counts, finish date and next days matched. The old address now serves the moved page
+  from `gh-pages`, and forwards a browser tab to the same page at the new address.
 - **Phase 4: clean-up.** Remove the gist sync code and revoke the token. Update the README: the new
   URL, deploys, adding and removing a Learner, restoring a backup.
+  - **Done (2026-12-09):** the gist sync code went in Phase 2; the import (`app/gist.js`) and the
+    Phase 0 test page are removed; the README is updated. **Left:** you revoke the `gist`-scope
+    token on GitHub, and `scripts/remove-learner.mjs` waits until someone needs removing (it needs
+    an R2 credential).
 
 ## 14. Risks
 
