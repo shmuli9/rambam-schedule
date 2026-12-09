@@ -23,9 +23,10 @@ six rounds of questions. Terms such as Learner, Guest and Record are defined in
   both completed days and schedule settings.
 - **One schedule page.** The faster-pace page goes, because effort per day is part of each Learner's
   schedule settings.
-- **Migration:** the old address's "moved" page carries each device's data to the new address,
-  where it arrives as guest data and moves into the Record on first sign-in. The gist is never
-  touched.
+- **Migration:** sign in at the new address and use **"Import from my old gist"**: the page reads
+  the old app's progress from the gist, read-only and without a token. The old address's "moved"
+  page then only points to the new address and removes the old offline copy. The gist is never
+  changed.
 - **Deploys:** GitHub Actions deploys every push to `main`, using a token that can update only the
   rambam Worker. See ADR 0003.
 - **Cost: $0.**
@@ -152,9 +153,10 @@ six rounds of questions. Terms such as Learner, Guest and Record are defined in
 app/                       client modules: plain ES modules, no build step, tested with node --test
   api.js                   fetch wrapper: same-origin, X-Requested-With, timeouts; 401 → SignedOut, 412 → Conflict
   record.js                Record shape, validation, the conflict rule; pure, shared with the Worker
-  device.js                the device's storage: guest data, the signed-in Learner's copy, the hand-over from the old address
+  device.js                the device's storage: guest data, the signed-in Learner's copy
   sync.js                  when to sync, compare-and-swap, retries, status
-  account.js               the account menu
+  gist.js                  "Import from my old gist": reads the old app's progress (removed in Phase 4)
+  account.js               the account menu, and the glue between the page and sync.js
 worker/
   wrangler.toml            assets, run_worker_first ["/api/*"], R2 binding; no routes (the address is attached by hand, ADR 0003)
   src/index.js             router only
@@ -173,11 +175,15 @@ gh-pages branch            the old address: the "moved" page and a service worke
 ```
 
 The schedule code stays in `generate_schedule.py` for now. Its gist block, about 90 lines, is
-replaced by a `<script type="module">` and three calls:
+replaced by `import('../app/account.js')` and two hooks:
 
-- `sync.changed()` after any change;
-- `sync.onRemote()` to adopt another device's change and rebuild;
-- `sync.onStatus()` for the account menu.
+- the page calls `store.changed(record)` after any change: a tick, an untick, starting over, or a
+  schedule setting;
+- `account.js` calls the page's `show(record)` to put a Record on screen: at start, and when
+  another device's change arrives.
+
+Opened from a file (where modules can't load), the page keeps the guest's data in the browser as
+before, with no account menu.
 
 ### 4.2 Who owns what
 
@@ -299,6 +305,7 @@ The device keeps its own copy, plus the **base**: the version and content it las
   - **"Sign in with GitHub"**, or your GitHub username once signed in;
   - **sync status**;
   - **Restore a backup:** pick a date. This brings back completed days and schedule settings;
+  - **Import from my old gist**, while the Record has no completed days (section 10);
   - **Download my data**;
   - **Sign out all other devices**;
   - **Sign out**.
@@ -322,29 +329,31 @@ The device keeps its own copy, plus the **base**: the version and content it las
 ## 10. Migration path
 
 The new address is a different origin, so it can't read what the old address saved on each device.
+The old app's progress is in the gist, though, and a secret gist can be read by anyone with its
+link, without a token.
 
 1. **Build and test the new address with no real data:** run the Phase 0 checks, then use a test
-   Learner. Meanwhile the old address keeps working with gist sync.
+   Learner. Meanwhile the old address keeps working with gist sync. GitHub Pages now publishes a
+   `gh-pages` branch, pinned to the old app, so `main` only feeds Cloudflare.
 2. **Switch in one go:**
-   1. Publish the **"moved" page** on the old address. GitHub Pages switches its source from `main`
-      to a small `gh-pages` branch, so `main` only feeds Cloudflare.
-   2. Open the old address on your up-to-date device. The moved page reads that device's completed
-      days, schedule settings and reading-pane toggles, but **never the gist token**. It opens the new
-      address with them in the link's `#fragment`, which never reaches a server.
-   3. The new page stores them as guest data and strips the fragment. If the device already has
-      guest data there, it asks before replacing it.
-   4. Sign in with GitHub. If the Record is empty, "Move N completed days into your Record?" finishes
-      the move.
-   5. **Check:** the number of completed days and the last completed day match the old app.
-3. **On the iPhone,** after the hand-over, the moved page says to add `rambam.shteig.ing` to the home
-   screen and delete the old icon. An installed app can't move to a new address.
-4. **The old address's service worker** is replaced by one that clears its caches and unregisters.
-5. **The gist is never modified or deleted,** and no new code reads it. If the hand-over fails, it
-   is imported once by hand.
-6. **Clean-up:** remove the gist sync code from `generate_schedule.py`. You revoke the `gist`-scope
-   token on GitHub.
+   1. On the old app, check the last day you ticked has synced ("✓ Synced").
+   2. Open `rambam.shteig.ing`, sign in with GitHub, and set **Effort/day** and **Difficulty** to
+      your usual pace (the gist holds only completed days, not settings).
+   3. In the account menu, **Import from my old gist**: paste the gist's link. The page shows "N
+      completed days, first – last", and moves them into the Record. The start date is the first
+      completed day.
+   4. **Check:** the number of completed days, the finish date and the next day's learning match the
+      old app.
+   5. Publish the **"moved" page** on the old address (the `gh-pages` branch): it points to the new
+      address, and its service worker clears the old caches and unregisters. It carries no data.
+3. **On the iPhone,** add `rambam.shteig.ing` to the home screen and delete the old icon. An
+   installed app can't move to a new address.
+4. **The gist is never modified or deleted.** The import only reads it.
+5. **Clean-up (Phase 4):** remove the import (`app/gist.js`) once you've switched. Revoke the
+   `gist`-scope token on GitHub.
 
-Anyone else who used the public page keeps their ticks the same way, as a Guest.
+Anyone else who used the public page and didn't sync to a gist starts again at the new address,
+or keeps using the old one until the moved page goes up. Today that is no one.
 
 ## 11. Security
 
@@ -420,9 +429,14 @@ Each phase ends with a check.
 - **Phase 2: client.**
   - **Build:** `app/*.js`, with unit tests for the conflict rule, the device rules (section 7) and
     the first-settings rule. Merge the two schedule pages and add the account menu. Make `sw.js`
-    precache `app/` and bypass `/api/*`. Trim the landing page.
+    precache `app/` and bypass `/api/*`. Trim the landing page. Add "Import from my old gist".
   - **Check:** two browsers racing ticks, an untick conflict, going offline and back, a sign-in
     ending, and signing out.
+  - **Results (2026-12-09):** those cases run as tests of `app/sync.js` against the real Worker code
+    (`worker/test/app-sync.test.js`). In Chrome against `wrangler dev`: guest ticks, first sign-in
+    moving guest days in, ticks and pace changes reaching the Record, the backup list, "Forget all",
+    and importing the real gist. The import gave 42 completed days, and the finish date and the next
+    two days matched the old app on the iPhone.
 - **Phase 3: switch** (section 10).
   - **Check:** the counts match, and the phone and the laptop show the same completed days and
     future days.
@@ -435,7 +449,7 @@ Each phase ends with a check.
 |---|---|
 | The iOS home-screen app doesn't come back signed in from github.com | Phase 0 check 1. Fallback: device pairing by code |
 | A future change to the perek list makes old completed days point at the wrong text | The page refuses such a Record instead of overwriting it (section 6). Converting it is separate work |
-| The hand-over link fails on a device | The gist is untouched; import it once by hand |
+| Reading the gist fails (GitHub's limit of 60 unauthenticated requests an hour per network) | Try again later; the gist is untouched |
 | A Learner without a GitHub account | Add "Sign in with Google" behind the same seam |
 | Strangers sign in | Harmless at this scale. Turn on `ALLOWED_GITHUB_USERS` |
 | A compromised GitHub account reaches finances' R2 bucket | Accepted in ADR 0003. finances stores only ciphertext. Keep its OneDrive export current |

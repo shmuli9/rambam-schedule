@@ -71,6 +71,47 @@ export function recordProblems(record) {
   return problems;
 }
 
+export function sameSettings(a, b) {
+  return a.start === b.start && a.effort === b.effort && a.wset === b.wset;
+}
+
+function sameDay(a, b) {
+  return a.iso === b.iso && JSON.stringify(a.items) === JSON.stringify(b.items);
+}
+
+/** True if `prefix` is the start of `days` (every completed day in it, unchanged, in order). */
+export function isPrefix(prefix, days) {
+  return prefix.length <= days.length && prefix.every((d, i) => sameDay(d, days[i]));
+}
+
+export function sameRecord(a, b) {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/**
+ * Another device saved first. `base` is what this device last synced (null if it never did),
+ * `mine` this device's copy, `theirs` the Record as saved now.
+ *
+ * - Both devices only ticked forward (neither changed the schedule settings, and both runs of
+ *   completed days still start with the base's): keep the longer run, which contains the other.
+ * - Anything else (an untick, starting over, a restore, settings changed on both): theirs wins.
+ *
+ * Returns {record, lost}: the Record to keep, and whether this device's change was dropped.
+ */
+export function resolveConflict(base, mine, theirs) {
+  if (base && sameSettings(base.settings, mine.settings) && sameSettings(base.settings, theirs.settings) &&
+      isPrefix(base.days, mine.days) && isPrefix(base.days, theirs.days)) {
+    const [shorter, longer] = mine.days.length > theirs.days.length ? [theirs, mine] : [mine, theirs];
+    if (isPrefix(shorter.days, longer.days)) return { record: longer, lost: false };
+  }
+  return { record: theirs, lost: !sameRecord(mine, theirs) };
+}
+
+/** A Record is usable by this page only if it is this format and refers to this perek list. */
+export function compatible(record, n) {
+  return record && record.v === RECORD_VERSION && record.n === n;
+}
+
 /**
  * Builds a Record from the old app's completed days ({n, t, days}, as kept in localStorage under
  * rambam-yad-progress-v1 and in the gist's rambam-progress.json). The old app never synced

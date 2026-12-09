@@ -6,7 +6,7 @@
  * immediately and the cached copy is only the offline fallback; everything else
  * is stale-while-revalidate.  Bump CACHE to purge old files.  Paths are relative so it works under a GitHub Pages sub-path.
  */
-const CACHE = 'rambam-yad-v5';
+const CACHE = 'rambam-yad-v6';
 /* The Hebrew text (texts/*.json, ~12 MB, 3 MB gzipped), the English translation (texts_en/*.json,
  * ~17 MB) and Steinsaltz's glosses fetched from Sefaria live in their own cache:
  * each file is stored on first use (nothing is fetched ahead), read cache-first, and bumping CACHE
@@ -16,8 +16,13 @@ const PRECACHE = [
   './',
   './index.html',
   './output/rambam_schedule.html',
-  './output/rambam_schedule_b1000.html',
   './manifest.webmanifest',
+  './app/account.js',
+  './app/api.js',
+  './app/device.js',
+  './app/gist.js',
+  './app/record.js',
+  './app/sync.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
@@ -71,7 +76,10 @@ self.addEventListener('fetch', e => {
     );
     return;
   }
-  if (req.mode === 'navigate') {
+  /* pages, and the app's modules (app/*.js), are network-first so they always come from the same
+   * deploy; the cached copy is only the offline fallback */
+  const appModule = /\/app\/[^/]+\.js$/.test(url.pathname);
+  if (req.mode === 'navigate' || appModule) {
     e.respondWith(
       /* a dead or very slow network must not leave the installed app blank: give up after 4 s */
       Promise.race([fetch(req, { cache: 'reload' }), new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 4000))])
@@ -80,7 +88,7 @@ self.addEventListener('fetch', e => {
           return res;
         })
         .catch(() => caches.match(req, { ignoreSearch: true })
-          .then(hit => hit || caches.match('./index.html')))
+          .then(hit => hit || (appModule ? Response.error() : caches.match('./index.html'))))
     );
     return;
   }
