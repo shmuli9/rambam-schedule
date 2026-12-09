@@ -1,0 +1,38 @@
+# The rambam Worker: the static site, plus /api for sign-in and learners' records in R2.
+# Deployed by GitHub Actions on every push to main (docs/adr/0003), with a token that can edit
+# this Worker only.
+name = "rambam"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+preview_urls = false
+
+# No routes here on purpose. rambam.shteig.ing was attached once, by hand, in the dashboard;
+# CI must never manage addresses (ADR 0003).
+
+[assets]
+# Filled by scripts/build-site.mjs (gitignored).
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+# Serve /x.html as itself. The default redirects it to /x, and a service worker can't answer a
+# page load from a cached redirect, which would break the installed app offline. With no HTML
+# handling, "/" doesn't find index.html by itself: the Worker maps directory paths to index.html.
+html_handling = "none"
+
+[[r2_buckets]]
+binding = "DATA"
+bucket_name = "rambam-data"
+
+[vars]
+# The GitHub OAuth app "Rambam Yad" (github.com/settings/applications). The client id is public;
+# GITHUB_CLIENT_SECRET is a Worker secret, set once in the dashboard. Deploys never touch it.
+GITHUB_CLIENT_ID = "Ov23liXITCW11z8qcV2s"
+# Comma-separated GitHub usernames. Empty means anyone with a GitHub account can sign in.
+ALLOWED_GITHUB_USERS = ""
+# Local development only: `npm run dev` passes --var DEV_SIGNIN:1 to sign in without GitHub.
+# The Worker refuses every API request if this is "1" on any hostname but localhost.
+DEV_SIGNIN = "0"
+
+[dev]
+host = "localhost"

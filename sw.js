@@ -43,6 +43,9 @@ self.addEventListener('fetch', e => {
   const steinsaltz = req.method === 'GET' && url.origin === 'https://www.sefaria.org' &&
     url.pathname.startsWith('/api/texts/Steinsaltz');
   if (req.method !== 'GET' || (url.origin !== self.location.origin && !steinsaltz)) return;
+  /* sign-in and syncing (on rambam.shteig.ing) always go straight to the network: a cached
+   * fallback here would swallow the sign-in redirects */
+  if (url.pathname.startsWith('/api/')) return;
   /* the English Steinsaltz notes are still being filled in: show the cached copy but refresh it behind */
   if (/\/(texts_st_en\/[^/]+\.json|diagrams\/[^/]+)$/.test(url.pathname)) {
     e.respondWith(

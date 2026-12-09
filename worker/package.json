@@ -1,0 +1,13 @@
+{
+  "name": "rambam-worker",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "wrangler": "4.169.1"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "build": "node ../scripts/build-site.mjs",
+    "dev": "node ../scripts/build-site.mjs && wrangler dev --local --var DEV_SIGNIN:1"
+  }
+}

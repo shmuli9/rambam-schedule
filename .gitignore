@@ -16,3 +16,8 @@ data/_sefaria_text_cache.json
 output/*_copy.*
 st_src/
 st_work/
+
+# Worker: built site, dependencies, local wrangler state
+worker/public/
+worker/node_modules/
+worker/.wrangler/
