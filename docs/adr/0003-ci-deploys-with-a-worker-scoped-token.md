@@ -25,3 +25,10 @@ current.
 
 **If Phase 0 shows** the token can't upload the site's static files, deploys go back to manual from
 the laptop. An account-wide token never goes into GitHub.
+
+**Phase 0 results (2026-12-09):**
+- **The token can deploy the site.** It uploaded all 294 static files and the Worker.
+- **The address stays attached.** A deploy with no address in its config reports "No targets
+  deployed", and `rambam.shteig.ing` keeps serving the new version.
+- **The accepted risk is real.** The same token uploaded a Worker version that binds
+  `finances-vault` (version `ca3c11d0`, never deployed). Keep finances' OneDrive export current.

@@ -403,6 +403,13 @@ Each phase ends with a check.
        can't, deploys stay manual (ADR 0003).
     4. **finances' bucket:** whether that token can bind finances' R2 bucket.
     5. **The address:** a deploy without the address in its config leaves the address attached.
+  - **Results (2026-12-09): all passed.**
+    - **Checks 1 and 2:** on the iPhone, the installed app opened GitHub in an in-app Safari view.
+      Bitwarden offered the login, and the app came back signed in. It was still signed in after
+      being closed and reopened.
+    - **Checks 3 and 5:** passed (see ADR 0003).
+    - **Check 4:** the risk is real (see ADR 0003).
+    - **Device pairing isn't needed.**
   - **If check 1 fails:** add device pairing. A signed-in device shows a short code, and the iPhone
     app enters it to sign in.
 - **Phase 1: Worker and R2.**
