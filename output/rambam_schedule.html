@@ -157,6 +157,17 @@
       min-height: 48px; padding: 0 20px; border-radius: 24px; box-shadow: 0 4px 14px rgba(0,0,0,.28); }
   }
   a.rf { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
+  /* Hebrew leads; the English sits under it, smaller and grey */
+  .en2 { color: #667; font-size: 12px; font-weight: 400; }
+  td.learning a.rf { display: block; text-decoration: none; }
+  td.learning a.rf + a.rf { margin-top: 6px; }
+  td.learning a.rf .heP { text-decoration: underline dotted; text-underline-offset: 3px; }
+  td.learning .en2, .txit h3 .en2 { display: block; }
+  .txit h3 .heH { display: block; font-size: 17px; line-height: 1.4; }
+  .txit h3 .en2 { margin-top: 2px; }
+  tr.done .en2 { color: #6b7a70; }
+  #txT { display: flex; flex-direction: column; gap: 2px; }
+  #txT .en2 { color: #fff; opacity: .8; font-size: 13px; }
   a.rf:hover { color: var(--head); }
   #txm { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.5); display: flex;
          align-items: center; justify-content: center;
@@ -455,13 +466,44 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
     return word + ' ' + u0.halacha + '\u2013' + u1.halacha + ' of ' + halachaCount(p) + tail;
   }
 
-  function itemLabel(p, w, a, b) {
+  function itemLabel(p, w, a, b, short) {
     const h = HILCHOT[p[0]], unit = h[3], n = w.length;
     const words = sliceSum(w, a - 1, b);
     const whole = (a === 1 && b === n);
-    return whole ? h[1] + ' ' + p[1] + ' (whole perek, ' + halachaCount(p) + ' ' + unit +
-                   ', ' + words + ' words)'
-                 : h[1] + ' ' + p[1] + ' (' + spanText(p, a, b) + ', ' + words + ' words)';
+    const detail = whole ? 'whole perek, ' + halachaCount(p) + ' ' + unit + ', ' + words + ' words'
+                         : spanText(p, a, b) + ', ' + words + ' words';
+    const head = !short ? h[1] + ' ' + p[1] : FLAT.test(HSLUG[p[0]]) ? '' : 'Perek ' + p[1];
+    return head ? head + ' (' + detail + ')' : detail;
+  }
+
+  /* Hebrew numerals: 6 → ו׳, 15 → ט״ו, 116 → קט״ז */
+  function gem(n) {
+    const one = ' אבגדהוזחט', ten = ' יכלמנסעפצ', hun = ' קרשת';
+    let s = '', h = Math.floor(n / 100), r = n % 100;
+    for (; h > 4; h -= 4) s += 'ת';
+    if (h) s += hun[h];
+    if (r === 15 || r === 16) s += 'ט' + one[r - 9];
+    else { if (r >= 10) s += ten[Math.floor(r / 10)]; if (r % 10) s += one[r % 10]; }
+    return s.length > 1 ? s.slice(0, -1) + '״' + s.slice(-1) : s + '׳';
+  }
+  /* the Hebrew label of one item: "הלכות עבודה זרה וחוקות הגויים פרק ה׳, הלכות ו׳–י״א";
+     withName false leaves out the hilchot (the day's heading already gives it) */
+  const HE_UNIT = { halachot: ['הלכה', 'הלכות'], mitzvot: ['מצוה', 'מצוות'], sections: ['פסקה', 'פסקאות'] };
+  function heItem(it, withName) {
+    const p = PERAKIM[it.p], h = HILCHOT[p[0]], n = PWORD[it.p].length;
+    const u0 = unit(p, it.a), u1 = unit(p, it.b);
+    const words = HE_UNIT[h[3]] || HE_UNIT.halachot;
+    const range = (a, b) => a === b ? gem(a) : gem(a) + '–' + gem(b);
+    const name = withName ? h[2] + ' ' : '';
+    if (FLAT.test(HSLUG[p[0]])) return withName ? name + range(u0.halacha, u1.halacha)
+                                               : words[1] + ' ' + range(u0.halacha, u1.halacha);
+    const perek = 'פרק ' + gem(p[1]);
+    if (it.a === 1 && it.b === n) return name + perek;
+    if (u0.halacha === u1.halacha && u0.part) {
+      const parts = u1.part && u1.part !== u0.part ? 'חלקים ' + range(u0.part, u1.part) : 'חלק ' + gem(u0.part);
+      return name + perek + ', ' + words[0] + ' ' + gem(u0.halacha) + ' (' + parts + ' מתוך ' + gem(u0.n_parts) + ')';
+    }
+    return name + perek + ', ' + (u0.halacha === u1.halacha ? words[0] + ' ' : words[1] + ' ') + range(u0.halacha, u1.halacha);
   }
 
   /* ---- completed days and schedule settings: the Record ------------------
@@ -518,17 +560,20 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
   function makeLearnRow(items, effort, day, dayNo, seen, done) {
     const his = items.map(it => PERAKIM[it.p][0]);
     const seferIdx = uniq(his.map(hi => HILCHOT[hi][0]));
-    const newNames = seferIdx.filter(si => !seen.has(si)).map(si => SEFARIM[si][0]);
+    const newIdx = seferIdx.filter(si => !seen.has(si));
     seferIdx.forEach(si => seen.add(si));
     const weights = uniq(items.map(it => PERAKIM[it.p][3]));
     return {
       type: 'learn', done: done, dayNo: dayNo, iso: day[0], heb: day[1], items: items,
       sefer: seferIdx.map(si => SEFARIM[si][0]).join(', '),
+      seferHe: seferIdx.map(si => SEFARIM[si][1]).join(', '),
+      oneHil: uniq(his).length === 1,
       hil: uniq(his.map(hi => HILCHOT[hi][1])).join(', '),
       hilHe: uniq(his.map(hi => HILCHOT[hi][2])).join(', '),
       weightStr: weights.map(fmtW).join(' / '),
       weightAvg: weights.reduce((x, y) => x + y, 0) / weights.length,
-      newSefer: newNames.length ? '→ New sefer: ' + newNames.join(', ') : '',
+      newSefer: newIdx.length ? '→ New sefer: ' + newIdx.map(si => SEFARIM[si][0]).join(', ') : '',
+      newSeferHe: newIdx.length ? '→ ספר חדש: ' + newIdx.map(si => SEFARIM[si][1]).join(', ') : '',
       halachot: items.reduce((s, it) => {
         const hs = new Set();
         for (let i = it.a; i <= it.b; i++) hs.add(unit(PERAKIM[it.p], i).halacha);
@@ -736,19 +781,20 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
       '<td data-v="' + r.iso + '">' + r.iso + '</td>' +
       '<td>' + wdOf(r.iso) + '</td>' +
       '<td dir="rtl" lang="he">' + esc(r.heb) + '</td>' +
-      '<td>' + esc(r.sefer) + '</td>' +
-      '<td>' + esc(r.hil) + '<br><span class="he" dir="rtl" lang="he">' + esc(r.hilHe) + '</span></td>' +
+      '<td data-sefer="' + esc(r.sefer) + '"><bdi lang="he">' + esc(r.seferHe) + '</bdi> <span class="en2">' + esc(r.sefer) + '</span></td>' +
+      '<td><bdi lang="he">' + esc(r.hilHe) + '</bdi><br><span class="en2">' + esc(r.hil) + '</span></td>' +
       '<td class="wcell" data-v="' + r.weightAvg.toFixed(3) + '">' +
         r.items.map(it => itemWeight(it.p)).join('<br>') + '</td>' +
       '<td class="learning">' +
         r.items.map(it => '<a class="rf" href="' + esc(sefariaUrl(it)) + '" data-day="' + r.dayNo +
-          '" title="Show the Hebrew text for this day">' +
-          esc(itemLabel(PERAKIM[it.p], PWORD[it.p], it.a, it.b)) + '</a>').join('<br>') +
+          '" title="Show the Hebrew text for this day"><bdi class="heP" lang="he">' + esc(heItem(it, !r.oneHil)) +
+          '</bdi><span class="en2">' + esc(itemLabel(PERAKIM[it.p], PWORD[it.p], it.a, it.b, r.oneHil)) + '</span></a>').join('') +
       '</td>' +
       '<td data-v="' + r.halachot + '">' + r.halachot + '</td>' +
       '<td data-v="' + r.words + '">' + r.words.toLocaleString() + '</td>' +
       '<td data-v="' + rint(r.effort) + '">' + rint(r.effort) + '</td>' +
-      '<td class="note">' + (r.newSefer ? esc(r.newSefer) : '') + '</td></tr>';
+      '<td class="note">' + (r.newSefer ? '<bdi lang="he">' + esc(r.newSeferHe) + '</bdi> <span class="en2">' +
+        esc(r.newSefer.replace('→ ', '')) + '</span>' : '') + '</td></tr>';
   }
 
   function updateStats(res) {
@@ -807,7 +853,7 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
       let ok = true;
       if (hideSkips.checked && tr.dataset.type === 'skip') ok = false;
       if (ok && type && tr.dataset.type !== type) ok = false;
-      if (ok && sefer && !(tr.cells[5].textContent.split(', ').includes(sefer))) ok = false;
+      if (ok && sefer && !((tr.cells[5].dataset.sefer || '').split(', ').includes(sefer))) ok = false;
       if (ok && query && !(tr.textContent.toLowerCase().includes(query))) ok = false;
       tr.style.display = ok ? '' : 'none';
       if (ok) shown++;
@@ -1083,14 +1129,16 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
     const r = current.find(x => x.type === 'learn' && x.dayNo === dayNo);
     if (!r) return;
     shownItems = r.items; shownHs = [];
-    document.getElementById('txT').innerHTML = 'Day ' + r.dayNo + ' · ' + r.iso + ' · <bdi>' + esc(r.heb) + '</bdi>';
+    document.getElementById('txT').innerHTML = '<bdi lang="he">' + esc(r.heb) + '</bdi>' +
+      '<span class="en2">Day ' + r.dayNo + ' · ' + wdOf(r.iso) + ' ' + r.iso + '</span>';
     txB.innerHTML = r.items.map((it, i) => {
       const f = sefRef(it), p = f.p;
       const u0 = unit(p, it.a), u1 = unit(p, it.b);
       const note = (u0.part || u1.part)
         ? '<br>Note: this day covers only part of a long halakha (' +
           esc(spanText(p, it.a, it.b)) + '); the whole halakha is shown below.' : '';
-      return '<section class="txit" id="tx' + i + '"><h3>' + (i + 1) + '. ' + esc(f.name) + '</h3>' +
+      return '<section class="txit" id="tx' + i + '"><h3><span class="heH" dir="rtl" lang="he">' + (i + 1) + '. ' +
+        esc(heItem(it, true)) + '</span><span class="en2">' + esc(f.name) + '</span></h3>' +
         '<div class="meta" id="txm' + i + '">Starts at ' + esc(f.pre) + f.lo + ' \u00b7 ends at ' + esc(f.pre) + f.hi +
         ' \u00b7 <a href="' + esc(sefariaUrl(it)) + '" target="_blank" rel="noopener">open in Sefaria \u2197</a>' + note +
         '</div><div id="txt' + i + '">Loading\u2026</div></section>';
