@@ -2426,6 +2426,8 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
+  /* the perek the learner is up to: the offline download starts there */
+  window.rambamNextPerek = () => { const r = current.find(x => x.type === 'learn' && !x.done); return r ? r.items[0].p : 0; };
   function scrollToToday(smooth) {
     const t = todayIso();
     let best = null, last = null;
@@ -2495,53 +2497,90 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
 /* PWA: offline + installable (only when served over http(s); the service worker
    and manifest live one level up, next to index.html) */
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-  var hadController = !!navigator.serviceWorker.controller;
+  /* The app opens from the copy saved on this device (offline or not). A new deploy is fetched
+     behind it; when it is ready the page reloads into it, but never while a text is open. */
+  var hadController = !!navigator.serviceWorker.controller, reloadPending = false;
+  function reloadIfIdle() {
+    var pane = document.getElementById('txm');
+    if (pane && !pane.hidden) { reloadPending = true; return; }
+    location.reload();
+  }
   navigator.serviceWorker.addEventListener('controllerchange', function () {
-    if (hadController) location.reload();   // a new version just took over
+    if (hadController) reloadIfIdle();   // a new version just took over
+    hadController = true;
   });
-  navigator.serviceWorker.register('../sw.js').catch(function () {});
-
-  /* Make the whole library available offline after the first visit: Hebrew, English, the English
-     Steinsaltz notes and (live from Sefaria) Steinsaltz's Hebrew, one perek per request. The service
-     worker stores each response as it passes through; this just asks for all of them, a few at a time,
-     skipping what is already stored. It resumes on the next visit if interrupted. */
   (function () {
-    var el = document.getElementById('offl');
+    var pane = document.getElementById('txm');
+    if (pane) new MutationObserver(function () { if (reloadPending && pane.hidden) location.reload(); })
+      .observe(pane, { attributes: true, attributeFilter: ['hidden'] });
+  })();
+  navigator.serviceWorker.register('../sw.js').then(function (reg) {
+    /* an installed app resumed from the background never navigates, so look for a new version then */
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible' && navigator.onLine) reg.update().catch(function () {});
+    });
+  }).catch(function () {});
+
+  /* Make the whole library available offline: Hebrew, English and the English Steinsaltz notes
+     (this site's own files, ~37 MB) first, then Steinsaltz's Hebrew live from Sefaria, one perek per
+     request. Each list starts where the learner is up to, so the coming days are saved first. The
+     service worker stores each response as it passes through; this asks for them a few at a time,
+     skipping what is already stored, and resumes whenever the app is opened or comes back on screen. */
+  (function () {
+    var el = document.getElementById('offl'), running = false, complete = false;
     function say(t) { if (el) { el.hidden = !t; el.textContent = t; } }
+    function fileOf(p) { return HSLUG[p[0]].replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '') + '.json'; }
     function urls() {
-      var seen = {}, out = [];
-      function add(u) { if (!seen[u]) { seen[u] = 1; out.push(u); } }
-      PERAKIM.forEach(function (p) {
-        var slug = HSLUG[p[0]], file = slug.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '') + '.json';
-        add('../texts/' + file); add('../texts_en/' + file); add('../texts_st_en/' + file);
+      var from = 0;
+      try { from = window.rambamNextPerek ? window.rambamNextPerek() : 0; } catch (e) { /* ignore */ }
+      var order = PERAKIM.slice(from).concat(PERAKIM.slice(0, from));
+      var seen = {}, local = [], remote = [];
+      function add(list, u) { if (!seen[u]) { seen[u] = 1; list.push(u); } }
+      order.forEach(function (p) {
+        var file = fileOf(p), slug = HSLUG[p[0]];
+        add(local, '../texts/' + file); add(local, '../texts_en/' + file); add(local, '../texts_st_en/' + file);
         if (!/Mitzvot$|Transmission_of_the_Oral_Law$/.test(slug))
-          add('https://www.sefaria.org/api/texts/' + encodeURIComponent('Steinsaltz on ' + slug.replace(/_/g, ' ').replace(' Their ', ' their ') +
+          add(remote, 'https://www.sefaria.org/api/texts/' + encodeURIComponent('Steinsaltz on ' + slug.replace(/_/g, ' ').replace(' Their ', ' their ') +
               ' ' + p[1] + ':1-' + p[4]) + '?context=0&commentary=0');
       });
-      return out;
+      return { local: local, remote: remote };
     }
     function run() {
-      if (!navigator.onLine || (navigator.connection && navigator.connection.saveData)) return;
-      var list = urls(), total = list.length, done = 0, failed = 0, i = 0, bytes = 0;
+      if (running || complete || !navigator.onLine || (navigator.connection && navigator.connection.saveData)) return;
+      running = true;
+      var lists = urls(), total = lists.local.length + lists.remote.length, done = 0, failed = 0;
       try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* ignore */ }
-      function tick() { say(done + failed >= total ? (failed ? 'Offline library: ' + failed + ' files will retry next time'
-                                : 'Offline ready ✓ — all texts and notes are saved on this device')
-                                : 'Saving for offline use… ' + Math.round(100 * (done + failed) / total) + '%'); }
-      function next() {
-        if (i >= list.length) return Promise.resolve();
-        var u = list[i++];
-        return caches.match(u, { ignoreSearch: false }).then(function (hit) {
-          if (hit) return;
-          return fetch(u).then(function (r) { if (!r.ok && r.status !== 404) throw new Error(r.status); return r.arrayBuffer(); })
-                         .then(function (b) { bytes += b.byteLength; });
-        }).then(function () { done++; }, function () { failed++; })
-          .then(function () { tick(); return new Promise(function (r) { setTimeout(r, /sefaria/.test(u) ? 120 : 0); }); })
-          .then(next);
+      function tick() {
+        say(done + failed >= total
+          ? (failed ? 'Offline library: ' + failed + ' files still to save, will retry' : 'Offline ready ✓ — all texts and notes are saved on this device')
+          : 'Saving texts for offline use… ' + Math.round(100 * (done + failed) / total) + '%');
+      }
+      function worker(list, pause) {
+        return function next() {
+          if (!list.length || document.visibilityState === 'hidden') return Promise.resolve();
+          var u = list.shift();
+          return caches.match(u).then(function (hit) {
+            if (hit) return;
+            return fetch(u).then(function (r) { if (!r.ok && r.status !== 404) throw new Error(r.status); return r.arrayBuffer(); });
+          }).then(function () { done++; }, function () { failed++; })
+            .then(function () { tick(); return new Promise(function (r) { setTimeout(r, pause); }); })
+            .then(next);
+        };
       }
       tick();
-      Promise.all([next(), next(), next()]).then(tick);
+      var loc = worker(lists.local, 0);
+      Promise.all([loc(), loc(), loc(), loc()])
+        .then(function () { var rem = worker(lists.remote, 100); return Promise.all([rem(), rem(), rem()]); })
+        .then(function () {
+          running = false;
+          if (lists.local.length + lists.remote.length) { say(''); return; }   // paused: went to the background
+          complete = !failed; tick();
+          if (complete) setTimeout(function () { say(''); }, 8000);
+        });
     }
-    navigator.serviceWorker.ready.then(function () { setTimeout(run, 4000); });
+    navigator.serviceWorker.ready.then(function () { setTimeout(run, 1500); });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(run, 1500); });
+    window.addEventListener('online', function () { setTimeout(run, 1500); });
   })();
 }
 </script>

@@ -3,7 +3,8 @@
 //
 //   node scripts/build-site.mjs
 
-import { cpSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -19,6 +20,20 @@ rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 for (const f of FILES) cpSync(join(ROOT, f), join(OUT, f));
 for (const d of DIRS) cpSync(join(ROOT, d), join(OUT, d), { recursive: true, filter: (src) => !skip(src) });
+
+// Stamp the service worker with a hash of the files it precaches (and of itself): a deploy that
+// changes any of them changes sw.js, so installed apps pick the new version up behind the scenes.
+{
+  const sw = readFileSync(join(ROOT, "sw.js"), "utf8");
+  const list = sw.slice(sw.indexOf("const PRECACHE"), sw.indexOf("];", sw.indexOf("const PRECACHE")));
+  const files = [...list.matchAll(/'\.\/([^']*)'/g)].map((m) => m[1] || "index.html");
+  const h = createHash("sha256").update(sw);
+  for (const f of files) h.update(f).update(readFileSync(join(ROOT, f)));
+  const build = h.digest("hex").slice(0, 12);
+  if (!sw.includes("@@BUILD@@")) throw new Error("sw.js has no @@BUILD@@ placeholder");
+  writeFileSync(join(OUT, "sw.js"), sw.replace("@@BUILD@@", build));
+  console.log(`Service worker version ${build}`);
+}
 
 
 let files = 0, bytes = 0, largest = 0;

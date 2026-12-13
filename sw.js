@@ -1,16 +1,16 @@
 /* Service worker for the Rambam Yad schedule PWA.
  *
- * The schedule pages are self-contained, so the app is just a handful of
- * files.  Strategy: precache them on install; pages (navigations) are
- * network-first, bypassing the browser's HTTP cache, so a redeploy is picked up
- * immediately and the cached copy is only the offline fallback; everything else
- * is stale-while-revalidate.  Bump CACHE to purge old files.  Paths are relative so it works under a GitHub Pages sub-path.
+ * Offline first. The app itself (pages, app/*.js, manifest, icons) is precached on install and
+ * always served from that copy, so the app opens at once with or without a signal. CACHE carries
+ * a hash of those files, filled in by scripts/build-site.mjs, so every deploy that changes them
+ * changes this file: the browser then installs the new version behind the open app, and the page
+ * reloads into it (see the end of the schedule page). Paths are relative.
  */
-const CACHE = 'rambam-yad-v7';
-/* The Hebrew text (texts/*.json, ~12 MB, 3 MB gzipped), the English translation (texts_en/*.json,
- * ~17 MB) and Steinsaltz's glosses fetched from Sefaria live in their own cache:
- * each file is stored on first use (nothing is fetched ahead), read cache-first, and bumping CACHE
- * never throws it away. */
+const CACHE = 'rambam-yad-@@BUILD@@';
+/* The Hebrew text (texts/*.json, ~12 MB), the English translation (texts_en/*.json, ~17 MB), the
+ * English Steinsaltz notes and Steinsaltz's Hebrew glosses fetched from Sefaria live in their own
+ * cache: each file is stored on first use (the page downloads them all in the background), read
+ * cache-first, and a new deploy never throws it away. */
 const TEXT_CACHE = 'rambam-texts-v1';
 const PRECACHE = [
   './',
@@ -28,8 +28,15 @@ const PRECACHE = [
   './icons/apple-touch-icon.png',
 ];
 
+/* With a signal that is there but useless, a fetch can hang for a minute: give up sooner. */
+function fetchWithin(req, ms, init) {
+  return Promise.race([fetch(req, init), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+}
+
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE)
+    .then(c => c.addAll(PRECACHE.map(u => new Request(u, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -40,6 +47,11 @@ self.addEventListener('activate', e => {
   );
 });
 
+function store(cache, req, res) {
+  if (res && res.ok) cache.put(req, res.clone());
+  return res;
+}
+
 self.addEventListener('fetch', e => {
   const req = e.request;
   const url = new URL(req.url);
@@ -47,18 +59,16 @@ self.addEventListener('fetch', e => {
   const steinsaltz = req.method === 'GET' && url.origin === 'https://www.sefaria.org' &&
     url.pathname.startsWith('/api/texts/Steinsaltz');
   if (req.method !== 'GET' || (url.origin !== self.location.origin && !steinsaltz)) return;
-  /* sign-in and syncing (on rambam.shteig.ing) always go straight to the network: a cached
-   * fallback here would swallow the sign-in redirects */
+  /* sign-in and syncing always go straight to the network: a cached copy would swallow the
+   * sign-in redirects */
   if (url.pathname.startsWith('/api/')) return;
-  /* the English Steinsaltz notes are still being filled in: show the cached copy but refresh it behind */
+  /* the English Steinsaltz notes and the diagrams are still being filled in: show the stored copy
+   * but refresh it behind */
   if (/\/(texts_st_en\/[^/]+\.json|diagrams\/[^/]+)$/.test(url.pathname)) {
     e.respondWith(
       caches.open(TEXT_CACHE).then(cache =>
         cache.match(req, { ignoreSearch: true }).then(hit => {
-          const fresh = fetch(req, { cache: 'no-cache' }).then(res => {
-            if (res && res.ok) cache.put(req, res.clone());
-            return res;
-          });
+          const fresh = fetchWithin(req, 20000, { cache: 'no-cache' }).then(res => store(cache, req, res));
           if (hit) { fresh.catch(() => {}); return hit; }
           return fresh;
         }))
@@ -68,39 +78,20 @@ self.addEventListener('fetch', e => {
   if (steinsaltz || /\/texts(_en)?\/[^/]+\.json$/.test(url.pathname)) {
     e.respondWith(
       caches.open(TEXT_CACHE).then(cache =>
-        cache.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req).then(res => {
-          if (res && res.ok) cache.put(req, res.clone());
-          return res;
-        })))
+        cache.match(req, { ignoreSearch: true })
+          .then(hit => hit || fetchWithin(req, 20000).then(res => store(cache, req, res))))
     );
     return;
   }
-  /* pages, and the app's modules (app/*.js), are network-first so they always come from the same
-   * deploy; the cached copy is only the offline fallback */
-  const appModule = /\/app\/[^/]+\.js$/.test(url.pathname);
-  if (req.mode === 'navigate' || appModule) {
-    e.respondWith(
-      /* a dead or very slow network must not leave the installed app blank: give up after 4 s */
-      Promise.race([fetch(req, { cache: 'reload' }), new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 4000))])
-        .then(res => {
-          if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
-          return res;
-        })
-        .catch(() => caches.match(req, { ignoreSearch: true })
-          .then(hit => hit || (appModule ? Response.error() : caches.match('./index.html'))))
-    );
-    return;
-  }
+  /* the app itself: the copy that came with this version; a page this version doesn't know falls
+   * back to the network, then to the front page */
   e.respondWith(
     caches.open(CACHE).then(cache =>
       cache.match(req, { ignoreSearch: true }).then(hit => {
-        const fresh = fetch(req).then(res => {
-          if (res && res.ok) cache.put(req, res.clone());
-          return res;
-        });
-        if (hit) { fresh.catch(() => {}); return hit; }
-        return fresh.catch(() => cache.match('./index.html'));
-      })
-    )
+        if (hit) return hit;
+        return fetchWithin(req, 10000)
+          .then(res => store(cache, req, res))
+          .catch(() => req.mode === 'navigate' ? cache.match('./index.html') : Response.error());
+      }))
   );
 });

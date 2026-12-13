@@ -355,9 +355,12 @@ PDF Hebrew rendering uses `C:\Windows\Fonts\arial.ttf` (falls back to DejaVu).
 Served over HTTPS (rambam.shteig.ing) the pages can be installed from the
 browser's *Install* / *Add to Home Screen* menu and then work fully offline. The
 service worker (`sw.js`) precaches the landing page, the schedule, the `app/`
-modules, the manifest and icons. Pages and `app/` modules are network-first (a
-redeploy shows at once; the cached copy is the offline fallback); everything else
-is stale-while-revalidate. It never touches `/api/`. Opening a page from disk
+modules, the manifest and icons, and always serves that copy, so the app opens at
+once with or without a signal. `scripts/build-site.mjs` stamps `sw.js` with a hash of
+those files, so each deploy that changes them is a new service worker: it installs
+behind the open app, and the page reloads into it (never while a text is open; an
+installed app also checks for one whenever it comes back on screen). It never
+touches `/api/`. Opening a page from disk
 (`file://`) skips the service worker and the account menu, and keeps progress in
 that browser only. On phones (width up to 760 px) the table becomes one card per day, the page
 itself scrolls, controls stack with 44 px touch targets and 16 px inputs (so iOS
@@ -408,16 +411,19 @@ Each day's reading is a link; tapping it opens the Hebrew text of exactly those
 halachot with **START**/**END** markers. The text comes from `texts/<hilchot>.json`
 (12 MB, ~3 MB gzipped; `python fetch_text.py` rebuilds it from Sefaria, same
 Hebrew version as the word counts, halacha counts verified).
-Nothing is downloaded in advance: the service worker stores each hilchot's file
-(50–300 KB) in its own Cache Storage bucket (`rambam-texts-v1`) the first time a
-day in it is opened, and serves it cache-first from then on, so text you've
-opened works offline and survives app restarts. If a local file is unavailable
+While the app is open, the page downloads the whole library in the background into
+its own Cache Storage bucket (`rambam-texts-v1`), which deploys never clear: first
+this site's Hebrew, English and English-Steinsaltz files (~37 MB, a few seconds on
+wifi), then Steinsaltz's Hebrew from Sefaria one perek at a time (a few minutes).
+Each list starts at the day the learner is up to. It pauses when the app goes to the
+background and resumes when it comes back; the line under the controls shows how
+far it has got. Texts are served cache-first, and a missing one gives up after 20 s. If a local file is unavailable
 (e.g. the page opened from disk) it falls back to the Sefaria API.
 
 ## English translation, notes and Steinsaltz
 
 - `fetch_text_en.py` — downloads Eliyahu Touger's English translation (Moznaim; CC-BY-NC on Sefaria) with its
-  English explanatory footnotes into `texts_en/` (~17 MB, cached on demand by the PWA like the Hebrew).
+  English explanatory footnotes into `texts_en/` (~17 MB, saved for offline use like the Hebrew).
   Shown beside/under each halakha in the day's text modal; tap a numbered marker to open that note, or "All notes".
 - Steinsaltz's modern Hebrew word notes are **not** bundled (all rights reserved); the modal fetches them live from
   Sefaria when the "Steinsaltz" toggle is on and the service worker keeps them for offline re-reading.
