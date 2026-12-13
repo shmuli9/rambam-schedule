@@ -424,6 +424,6 @@ far it has got. Texts are served cache-first, and a missing one gives up after 2
 
 - `fetch_text_en.py` — downloads Eliyahu Touger's English translation (Moznaim; CC-BY-NC on Sefaria) with its
   English explanatory footnotes into `texts_en/` (~17 MB, saved for offline use like the Hebrew).
-  Shown beside/under each halakha in the day's text modal; tap a numbered marker to open that note, or "All notes".
+  Shown beside/under each halakha in the day's text modal; tap a numbered marker to open that note in place, in a boxed "Translator's note" (or "All notes" to open them all). Highlighted Steinsaltz phrases open the same way, boxed as "Commentary · Steinsaltz".
 - Steinsaltz's modern Hebrew word notes are **not** bundled (all rights reserved); the modal fetches them live from
   Sefaria when the "Steinsaltz" toggle is on and the service worker keeps them for offline re-reading.

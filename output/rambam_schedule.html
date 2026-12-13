@@ -220,9 +220,23 @@
            color:#3a2d12; padding: 8px 10px; margin: 6px 0; border-radius: 0 6px 6px 0; }
   .fnote b { color:#a35a00; margin-right: 4px; }
   .fnote[hidden] { display: none; }
+  /* notes are kept out of sight; tapping a number or a highlighted phrase opens a copy right there in
+     the text, boxed and labelled so it can't be mistaken for the Rambam or the translation */
+  .fns, .glnotes { display: none !important; }
+  .cm { display: block; margin: 8px 0; padding: 7px 11px 8px; border-radius: 6px; font: 14.5px/1.55 system-ui, sans-serif;
+        font-style: normal; font-weight: 400; cursor: pointer; }
+  .cm .cml { display: block; direction: ltr; text-align: left; unicode-bidi: isolate; font: 700 10.5px/1.4 system-ui, sans-serif;
+             letter-spacing: .06em; text-transform: uppercase; margin-bottom: 3px; }
+  .cm-fn { direction: ltr; text-align: left; background: #fff8e8; border-left: 3px solid #d9a441; color: #3a2d12; }
+  .cm-fn .cml { color: #a35a00; }
+  .cm-st { direction: rtl; text-align: right; background: #eef5fb; border-right: 3px solid #3b7ab8; color: #10283f; font-size: 16px; }
+  .cm-st .cml { color: #46627d; text-align: right; direction: rtl; }
+  .cm-st .sten { font-size: 14.5px; }
   .sz { direction: rtl; text-align: right; font-size: 16px; line-height: 1.6; background:#eef5fb; border-radius: 6px;
         padding: 6px 10px; margin: 6px 0; color:#10283f; }
-  .sz .szl { direction: ltr; unicode-bidi: isolate; display:block; font: 11px system-ui, sans-serif; color:#46627d; margin-bottom: 2px; }
+  .sz { border-right: 3px solid #3b7ab8; }
+  .sz .szl { direction: ltr; unicode-bidi: isolate; display:block; font: 700 10.5px/1.4 system-ui, sans-serif; letter-spacing: .06em;
+             text-transform: uppercase; color:#46627d; margin-bottom: 2px; }
   .sz p { margin: 0 0 6px; }
   #txB.noHe .hl:not(.mkw), #txB.noEn .eng, #txB.noEn .fns { display: none; }
   #txB.noSt .sz, #txB.noSt .glnotes { display: none; }
@@ -246,8 +260,7 @@
     .dgh { display: block; font-size: 11px; color: #889; }
   }
   .glnote b { color: #1f4e79; }
-  #txB.allNotes .glnote[hidden] { display: block; }
-  #txB.allNotes .fnote[hidden] { display: block; }
+  #txB.noSt .cm-st, #txB.noEn .cm-fn { display: none; }
   @media (max-width: 600px) {
     /* full screen: the blue header runs up under the status bar, its contents below it */
     #txm { padding: 0; }
@@ -1093,7 +1106,7 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
     return stEnFiles.get(slug);
   }
   function stHtml(list) {
-    return list.length ? '<div class="sz" dir="rtl" lang="he"><span class="szl">Steinsaltz · word notes</span>' +
+    return list.length ? '<div class="sz" dir="rtl" lang="he"><span class="szl">Commentary · Steinsaltz, more word notes</span>' +
       list.map(x => '<p>' + x.h + (x.e ? '<span class="sten" dir="ltr" lang="en">' + x.e + '</span>' : '') + '</p>').join('') + '</div>' : '';
   }
 
@@ -1174,6 +1187,7 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
           '<br>Ends: <span class="snip">' + esc(words(hs[hs.length - 1], 7, true)) + '</span>');
         if (k === i) document.getElementById('tx' + i).scrollIntoView();
         shownHs[i] = hs;
+        if (view.Notes) openAll(document.getElementById('tx' + i));
         if (!txB.classList.contains('noSt')) addSt(i);
       }).catch(err => {
         const box = document.getElementById('txt' + i);
@@ -1263,7 +1277,7 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
     }).catch(() => {
       const w = sec.querySelector('.stw');
       if (w && !w.innerHTML) w.innerHTML = '<div class="sz"><span class="szl">Steinsaltz notes need a connection the first time you open them.</span></div>';
-    });
+    }).then(() => { if (view.Notes) openAll(sec); });
   }
 
   /* reading prefs: which layers are shown; remembered across visits */
@@ -1285,16 +1299,40 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
     if (!view.He && !view.En) view[v === 'He' ? 'En' : 'He'] = true;   // never show nothing
     try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch (err) { /* ignore */ }
     applyView();
+    if (v === 'Notes') openAll(txB, view.Notes);
     if (v === 'St' && view.St) shownItems.forEach((it, i) => {
       if (shownHs[i] && !txB.querySelector('#tx' + i + ' .stw:not(:empty)') && !txB.querySelector('#tx' + i + ' .gl')) addSt(i);
     });
   });
   /* tap a highlighted Hebrew phrase to open/close its Steinsaltz note */
-  function glToggle(g) {
+  function glToggle(g, open) {
     const n = g.closest('.hb').querySelector('.glnote[data-k="' + g.dataset.k + '"]');
     if (!n) return;
-    n.hidden = !n.hidden;
-    g.classList.toggle('open', !n.hidden);
+    const box = g.nextElementSibling && g.nextElementSibling.matches('.cm-st') ? g.nextElementSibling : null;
+    if (open === undefined) open = !box;
+    if (box && !open) box.remove();
+    if (!box && open) g.insertAdjacentHTML('afterend', '<span class="cm cm-st" dir="rtl" lang="he" title="Tap to close">' +
+      '<span class="cml">Commentary · Steinsaltz</span>' + n.innerHTML + '</span>');
+    g.classList.toggle('open', open);
+  }
+  function fnToggle(b, open) {
+    const note = b.closest('.hb').querySelector('.fnote[data-n="' + b.dataset.n + '"]');
+    if (!note) return;
+    const box = b.nextElementSibling && b.nextElementSibling.matches('.cm-fn') ? b.nextElementSibling : null;
+    if (open === undefined) open = !box;
+    if (box && !open) box.remove();
+    if (!box && open) {
+      const t = note.cloneNode(true); t.querySelector('b') && t.querySelector('b').remove();
+      b.insertAdjacentHTML('afterend', '<span class="cm cm-fn" lang="en" title="Tap to close"><span class="cml">Translator\u2019s note ' +
+        b.dataset.n + ' \u00b7 not part of the text</span>' + t.innerHTML + '</span>');
+    }
+    b.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  /* the "Notes" toggle opens every note in place */
+  function openAll(root, open) {
+    if (open === undefined) open = true;
+    root.querySelectorAll('.fn').forEach(b => fnToggle(b, open));
+    root.querySelectorAll('.gl').forEach(g => glToggle(g, open));
   }
   txB.addEventListener('keydown', e => {
     const g = e.target.closest && e.target.closest('.gl');
@@ -1302,12 +1340,10 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
   });
   /* tap a note number to open/close just that note */
   txB.addEventListener('click', e => {
-    const g = e.target.closest('.gl'); if (g) { glToggle(g); return; }
-    const b = e.target.closest('.fn'); if (!b) return;
-    const note = b.closest('.hb').querySelector('.fnote[data-n="' + b.dataset.n + '"]');
-    if (!note) return;
-    note.hidden = !note.hidden;
-    b.setAttribute('aria-expanded', note.hidden ? 'false' : 'true');
+    const c = e.target.closest('.cm');
+    if (c) { const m = c.previousElementSibling; if (m && m.matches('.gl')) glToggle(m, false); else if (m && m.matches('.fn')) fnToggle(m, false); return; }
+    const g = e.target.closest('.gl'); if (g) { if (!txB.classList.contains('noSt')) glToggle(g); return; }
+    const b = e.target.closest('.fn'); if (b) fnToggle(b);
   });
   applyView();
 
