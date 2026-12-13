@@ -2587,7 +2587,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     function run() {
       if (running || complete || !navigator.onLine || (navigator.connection && navigator.connection.saveData)) return;
       running = true;
-      var lists = urls(), total = lists.local.length + lists.remote.length, done = 0, failed = 0;
+      var all = urls(), total = all.local.length + all.remote.length, done = 0, failed = 0, lists;
       try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* ignore */ }
       function tick() {
         say(done + failed >= total
@@ -2598,17 +2598,28 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
         return function next() {
           if (!list.length || document.visibilityState === 'hidden') return Promise.resolve();
           var u = list.shift();
-          return caches.match(u).then(function (hit) {
-            if (hit) return;
-            return fetch(u).then(function (r) { if (!r.ok && r.status !== 404) throw new Error(r.status); return r.arrayBuffer(); });
-          }).then(function () { done++; }, function () { failed++; })
+          return fetch(u).then(function (r) { if (!r.ok && r.status !== 404) throw new Error(r.status); return r.arrayBuffer(); })
+            .then(function () { done++; }, function () { failed++; })
             .then(function () { tick(); return new Promise(function (r) { setTimeout(r, pause); }); })
             .then(next);
         };
       }
+      /* the saved files are the place in the download: carry on from whatever is missing */
+      caches.open('rambam-texts-v1').then(function (c) { return c.keys(); }).then(function (keys) {
+        var have = {};
+        keys.forEach(function (k) { have[k.url] = 1; have[k.url.split('?')[0]] = 1; });
+        function missing(list) {
+          return list.filter(function (u) {
+            var abs = new URL(u, location.href).href;
+            return !(have[abs] || (abs.indexOf('sefaria') < 0 && have[abs.split('?')[0]]));
+          });
+        }
+        lists = { local: missing(all.local), remote: missing(all.remote) };
+        done = total - lists.local.length - lists.remote.length;
+      }, function () { lists = all; }).then(function () {
       tick();
       var loc = worker(lists.local, 0);
-      Promise.all([loc(), loc(), loc(), loc()])
+      return Promise.all([loc(), loc(), loc(), loc()])
         .then(function () { var rem = worker(lists.remote, 100); return Promise.all([rem(), rem(), rem()]); })
         .then(function () {
           running = false;
@@ -2616,6 +2627,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
           complete = !failed; tick();
           if (complete) setTimeout(function () { say(''); }, 8000);
         });
+      }).catch(function () { running = false; });
     }
     navigator.serviceWorker.ready.then(function () { setTimeout(run, 1500); });
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(run, 1500); });

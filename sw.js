@@ -61,7 +61,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET' || (url.origin !== self.location.origin && !steinsaltz)) return;
   /* sign-in and syncing always go straight to the network: a cached copy would swallow the
    * sign-in redirects */
-  if (url.pathname.startsWith('/api/')) return;
+  if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) return;
   /* the English Steinsaltz notes and the diagrams are still being filled in: show the stored copy
    * but refresh it behind */
   if (/\/(texts_st_en\/[^/]+\.json|diagrams\/[^/]+)$/.test(url.pathname)) {
