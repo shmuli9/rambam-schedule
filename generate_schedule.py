@@ -2189,6 +2189,7 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
     const r = current.find(x => x.type === 'learn' && x.dayNo === dayNo);
     if (!r) return;
     shownItems = r.items; shownHs = [];
+    if (view.Notes) { view.Notes = false; applyView(); }
     document.getElementById('txT').innerHTML = '<bdi lang="he">' + esc(r.heb) + '</bdi>' +
       '<span class="en2">Day ' + r.dayNo + ' · ' + wdOf(r.iso) + ' ' + r.iso + '</span>';
     txB.innerHTML = r.items.map((it, i) => {
@@ -2324,6 +2325,8 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
   const VIEW_KEY = 'rambam-yad-view-v1';
   const view = { He: true, En: true, Notes: false, St: false, Dg: true };
   try { Object.assign(view, JSON.parse(localStorage.getItem(VIEW_KEY) || '{}')); } catch (e) { /* ignore */ }
+  /* notes always start closed: "All notes" lasts only until the next text is opened */
+  view.Notes = false;
   function applyView() {
     txB.classList.toggle('noHe', !view.He);
     txB.classList.toggle('noEn', !view.En);
