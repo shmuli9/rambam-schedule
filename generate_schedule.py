@@ -2179,7 +2179,19 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
   }
 
   const txm = document.getElementById('txm'), txB = document.getElementById('txB');
-  function closeText() { txm.hidden = true; document.body.style.overflow = ''; }
+  /* Keep the screen on while a text is open (Screen Wake Lock; the browser drops it when the app is hidden) */
+  let wakeLock = null;
+  function keepAwake() {
+    if (!('wakeLock' in navigator) || txm.hidden || wakeLock || document.visibilityState !== 'visible') return;
+    navigator.wakeLock.request('screen').then(l => {
+      if (txm.hidden) { l.release().catch(() => {}); return; }
+      wakeLock = l;
+      l.addEventListener('release', () => { if (wakeLock === l) wakeLock = null; });
+    }).catch(() => {});
+  }
+  function letSleep() { if (wakeLock) { const l = wakeLock; wakeLock = null; l.release().catch(() => {}); } }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
+  function closeText() { txm.hidden = true; document.body.style.overflow = ''; letSleep(); }
   document.getElementById('txX').addEventListener('click', closeText);
   txm.addEventListener('click', e => { if (e.target === txm) closeText(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !txm.hidden) closeText(); });
@@ -2206,6 +2218,7 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
     }).join('');
     txm.hidden = false;
     document.body.style.overflow = 'hidden';
+    keepAwake();
     txB.scrollTop = 0;
     r.items.forEach((it, i) => {
       const f = sefRef(it);
