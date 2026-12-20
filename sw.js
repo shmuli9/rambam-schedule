@@ -9,7 +9,7 @@
 const CACHE = 'rambam-yad-@@BUILD@@';
 /* The Hebrew text (texts/*.json, ~12 MB), the English translation (texts_en/*.json, ~17 MB), the
  * English Steinsaltz notes, the Raavad (texts_rv/*.json) and Steinsaltz's Hebrew glosses fetched from Sefaria live in their own
- * cache: each file is stored on first use (the page downloads them all in the background), read
+ * cache: each file is stored on first use (the page downloads them all in the background), the texts are read
  * cache-first, and a new deploy never throws it away. */
 const TEXT_CACHE = 'rambam-texts-v1';
 const PRECACHE = [
@@ -62,16 +62,19 @@ self.addEventListener('fetch', e => {
   /* sign-in and syncing always go straight to the network: a cached copy would swallow the
    * sign-in redirects */
   if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) return;
-  /* the English Steinsaltz notes, the Raavad's English and the diagrams are still being filled in: show the stored copy
-   * but refresh it behind */
+  /* the English Steinsaltz notes, the Raavad's English and the diagrams are still being filled in: ask
+   * the network first, so new English shows the first time a halakha is opened. The stored copy is for
+   * when there is no signal or it takes over 4 seconds; a late answer is still stored for next time. */
   if (/\/(texts_(st_en|rv)\/[^/]+\.json|diagrams\/[^/]+)$/.test(url.pathname)) {
+    const fresh = fetch(req, { cache: 'no-cache' }).then(res =>
+      res.ok ? caches.open(TEXT_CACHE).then(cache => cache.put(req, res.clone())).then(() => res) : res);
+    e.waitUntil(fresh.catch(() => {}));
     e.respondWith(
-      caches.open(TEXT_CACHE).then(cache =>
-        cache.match(req, { ignoreSearch: true }).then(hit => {
-          const fresh = fetchWithin(req, 20000, { cache: 'no-cache' }).then(res => store(cache, req, res));
-          if (hit) { fresh.catch(() => {}); return hit; }
-          return fresh;
-        }))
+      caches.open(TEXT_CACHE).then(cache => cache.match(req, { ignoreSearch: true })).then(hit => {
+        if (!hit) return fresh;
+        const slow = new Promise(r => setTimeout(() => r(hit), 4000));
+        return Promise.race([fresh.then(res => res.ok ? res : hit, () => hit), slow]);
+      })
     );
     return;
   }
