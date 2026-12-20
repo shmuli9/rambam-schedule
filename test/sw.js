@@ -6,7 +6,7 @@
  * changes this file: the browser then installs the new version behind the open app, and the page
  * reloads into it (see the end of the schedule page). Paths are relative.
  */
-const CACHE = 'rambam-yad-c4e13fa451b2';
+const CACHE = 'rambam-yad-e5f14ee4ce24';
 /* The Hebrew text (texts/*.json, ~12 MB), the English translation (texts_en/*.json, ~17 MB), the
  * English Steinsaltz notes, the Raavad (texts_rv/*.json) and Steinsaltz's Hebrew glosses fetched from Sefaria live in their own
  * cache: each file is stored on first use (the page downloads them all in the background), read
