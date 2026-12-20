@@ -432,8 +432,10 @@ far it has got. Texts are served cache-first, and a missing one gives up after 2
   Sefaria when the "Steinsaltz" toggle is on and the service worker keeps them for offline re-reading.
 - **The Raavad.** `fetch_raavad.py` downloads the Hasagot HaRaavad (2,060 glosses, from Sefaria) into `texts_rv/`. A
   ראב״ד marker sits right after the words he comments on (at the end of the halakha when they can't be found in it);
-  tap it to open his gloss there. The English is Simon Glazer's (1927, public domain) for Sefer Madda, and an AI
-  translation, labelled as such, from `data/raavad_en/` for Sefer Ahavah. The rest show Hebrew only so far: add
+  tap it to open his gloss there. The English is an AI translation, labelled as such, from `data/raavad_en/`: Sefer
+  Madda (Sonnet, then corrected against the Hebrew) and Sefer Ahavah (Opus). Trial on both: Sonnet is good enough to do
+  the rest with a check; Haiku is not (about one gloss in eight wrong). Without our own English, Simon Glazer's (1927,
+  public domain, Sefer Madda only) is used. The rest show Hebrew only so far: add
   `data/raavad_en/<hilchot>.json` (`{"perek:halacha:number": "English"}`) and run `python fetch_raavad.py --build`.
   `raavad_chunks.py` splits the work into small resumable chunks (`status` shows what is left).
 - **Text size.** **Aa** at the top of the reading pane sets the Hebrew and English sizes separately (70-200%), notes

@@ -5,7 +5,7 @@
   python raavad_chunks.py merge RUN                check the run, then write its English into data/raavad_en/
 
 A chunk is a list of {"id": "perek:halacha:n", "rambam": ..., "phrase": ..., "gloss": ...}. A translator reads
-raavad_work/PROMPT.md and one chunk, and writes raavad_work/<RUN>/<same name>.json = {"id": "english", ...}.
+raavad_prompt.md and one chunk, and writes raavad_work/<RUN>/<same name>.json = {"id": "english", ...}.
 To resume after a break: `status RUN` lists exactly what is left.
 """
 import glob, html, json, os, re, sys
