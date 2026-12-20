@@ -8,7 +8,7 @@
  */
 const CACHE = 'rambam-yad-@@BUILD@@';
 /* The Hebrew text (texts/*.json, ~12 MB), the English translation (texts_en/*.json, ~17 MB), the
- * English Steinsaltz notes and Steinsaltz's Hebrew glosses fetched from Sefaria live in their own
+ * English Steinsaltz notes, the Raavad (texts_rv/*.json) and Steinsaltz's Hebrew glosses fetched from Sefaria live in their own
  * cache: each file is stored on first use (the page downloads them all in the background), read
  * cache-first, and a new deploy never throws it away. */
 const TEXT_CACHE = 'rambam-texts-v1';
@@ -62,9 +62,9 @@ self.addEventListener('fetch', e => {
   /* sign-in and syncing always go straight to the network: a cached copy would swallow the
    * sign-in redirects */
   if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) return;
-  /* the English Steinsaltz notes and the diagrams are still being filled in: show the stored copy
+  /* the English Steinsaltz notes, the Raavad's English and the diagrams are still being filled in: show the stored copy
    * but refresh it behind */
-  if (/\/(texts_st_en\/[^/]+\.json|diagrams\/[^/]+)$/.test(url.pathname)) {
+  if (/\/(texts_(st_en|rv)\/[^/]+\.json|diagrams\/[^/]+)$/.test(url.pathname)) {
     e.respondWith(
       caches.open(TEXT_CACHE).then(cache =>
         cache.match(req, { ignoreSearch: true }).then(hit => {

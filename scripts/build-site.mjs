@@ -12,7 +12,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "worker", "public");
 
 const FILES = ["index.html", "sw.js", "manifest.webmanifest"];
-const DIRS = ["app", "icons", "output", "texts", "texts_en", "texts_st_en", "diagrams"];
+const DIRS = ["app", "icons", "output", "texts", "texts_en", "texts_st_en", "texts_rv", "diagrams"];
 // Local scratch copies of generated output (see .gitignore).
 const skip = (path) => /_copy\.[^/\\]+$/.test(path);
 

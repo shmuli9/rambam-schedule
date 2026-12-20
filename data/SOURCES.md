@@ -11,6 +11,11 @@ Last verified: 2026-10-18.
 | `commentary.json` | Word counts for a basket of 39 Rambam meforshim x 84 hilchot, via Sefaria links + v3 texts API. `discovery` = which commentators point at each hilchot; `hilchot[*].meforshim[<author>]` = `{words, present, node}`. | **Complete.** Every discovered (hilchot, commentator) node was fetched (`present == attempted` for all 84). Fetched 2026-10-12. |
 | `sefaria_toc.json`, `rambam.json` | Sefaria index / Rambam structure and per-halacha word counts. | Complete. |
 
+The Raavad's full text (`texts_rv/`, `fetch_raavad.py`) was fetched 2026-12-20: 2,060 glosses on 83 hilchot.
+Sefaria marks most of these editions public domain; Divorce, Levirate Marriage, Virgin Maiden, Sotah and
+Sales-Slaves are marked "unknown". An unknown title can be answered with another book (Keilim for Klei
+HaMikdash), so the fetcher checks the book it was sent.
+
 Known gaps in the Sefaria data (they are gaps in Sefaria, not unfinished fetches):
 - *The Order of Prayer* and 4 non-hilchot entries (Positive/Negative Mitzvot,
   Overview, Transmission of the Oral Law) have **no** commentary -> proxy falls

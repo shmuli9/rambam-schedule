@@ -21,3 +21,5 @@ st_work/
 worker/public/
 worker/node_modules/
 worker/.wrangler/
+/rv_src/
+/raavad_work/

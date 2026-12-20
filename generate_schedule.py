@@ -1239,7 +1239,8 @@ def write_html(entries, params, out_path):
   .txit .meta { font-size: 13px; color:#444; margin-bottom: 8px; line-height: 1.5; }
   .txit .meta a { color: var(--head); }
   .txit .snip { direction: rtl; unicode-bidi: isolate; color:#000; }
-  .hl { direction: rtl; text-align: right; font-size: 20px; line-height: 1.75; padding: 4px 0;
+  /* --hz / --ez: the learner's Hebrew and English text sizes (the Aa panel), 1 = normal */
+  .hl { direction: rtl; text-align: right; font-size: calc(20px * var(--hz, 1)); line-height: 1.75; padding: 4px 0;
         border-bottom: 1px solid #eee; font-family: "SBL Hebrew", "Frank Ruehl CLM", "David", "Times New Roman", serif; }
   .hl .hn { font-family: system-ui, sans-serif; font-size: 12px; color: #fff; background: #7a8794;
             border-radius: 9px; padding: 1px 7px; margin-left: 8px; direction: ltr; unicode-bidi: isolate; }
@@ -1257,29 +1258,59 @@ def write_html(entries, params, out_path):
   /* one halakha = Hebrew, English, notes, Steinsaltz stacked (phone); Hebrew | English side by side on wide screens */
   .hb { border-bottom: 1px solid #e3e6ea; padding: 6px 0 10px; }
   .hb .hl { border-bottom: 0; }
-  .eng { direction: ltr; text-align: left; font-family: Georgia, "Times New Roman", serif; font-size: 17px; line-height: 1.6;
+  .eng { direction: ltr; text-align: left; font-family: Georgia, "Times New Roman", serif; font-size: calc(17px * var(--ez, 1)); line-height: 1.6;
         color:#1d2b3a; padding: 6px 0 2px; }
   .eng .cred { display:block; font: 11px system-ui, sans-serif; color:#777; margin-top: 4px; }
   .fn { font: 700 11px system-ui, sans-serif; color:#fff; background: #3b7ab8; border: 0; border-radius: 9px;
         min-width: 22px; min-height: 22px; padding: 0 5px; margin: 0 2px; vertical-align: super; line-height: 1; cursor: pointer; }
   .fn[aria-expanded="true"] { background:#a35a00; }
-  .fnote { direction: ltr; text-align: left; font: 14px/1.55 system-ui, sans-serif; background:#fff8e8; border-left: 3px solid #d9a441;
+  .fnote { direction: ltr; text-align: left; font: calc(14px * var(--ez, 1))/1.55 system-ui, sans-serif; background:#fff8e8; border-left: 3px solid #d9a441;
            color:#3a2d12; padding: 8px 10px; margin: 6px 0; border-radius: 0 6px 6px 0; }
   .fnote b { color:#a35a00; margin-right: 4px; }
   .fnote[hidden] { display: none; }
   /* notes are kept out of sight; tapping a number or a highlighted phrase opens a copy right there in
      the text, boxed and labelled so it can't be mistaken for the Rambam or the translation */
   .fns, .glnotes { display: none !important; }
-  .cm { display: block; margin: 8px 0; padding: 7px 11px 8px; border-radius: 6px; font: 14.5px/1.55 system-ui, sans-serif;
+  .cm { display: block; margin: 8px 0; padding: 7px 11px 8px; border-radius: 6px; font: calc(14.5px * var(--ez, 1))/1.55 system-ui, sans-serif;
         font-style: normal; font-weight: 400; cursor: pointer; }
   .cm .cml { display: block; direction: ltr; text-align: left; unicode-bidi: isolate; font: 700 10.5px/1.4 system-ui, sans-serif;
              letter-spacing: .06em; text-transform: uppercase; margin-bottom: 3px; }
   .cm-fn { direction: ltr; text-align: left; background: #fff8e8; border-left: 3px solid #d9a441; color: #3a2d12; }
   .cm-fn .cml { color: #a35a00; }
-  .cm-st { direction: rtl; text-align: right; background: #eef5fb; border-right: 3px solid #3b7ab8; color: #10283f; font-size: 16px; }
+  .cm-st { direction: rtl; text-align: right; background: #eef5fb; border-right: 3px solid #3b7ab8; color: #10283f; font-size: calc(16px * var(--hz, 1)); }
   .cm-st .cml { color: #46627d; text-align: right; direction: rtl; }
-  .cm-st .sten { font-size: 14.5px; }
-  .sz { direction: rtl; text-align: right; font-size: 16px; line-height: 1.6; background:#eef5fb; border-radius: 6px;
+  .cm-st .sten { font-size: calc(14.5px * var(--ez, 1)); }
+  /* the Raavad: a marker right after the words he comments on; tapping it opens his gloss there */
+  .rvb { font: 700 12px/1 "SBL Hebrew", "David", "Times New Roman", serif; color: #fff; background: #8a2b3a; border: 0; border-radius: 9px;
+         min-height: 24px; padding: 0 8px; margin: 0 5px; vertical-align: 2px; cursor: pointer; }
+  .rvb[aria-expanded="true"] { background: #5c1824; }
+  .cm-rv { direction: rtl; text-align: right; background: #fbf0f1; border-right: 3px solid #8a2b3a; color: #2f1216; }
+  .cm-rv .cml { color: #8a2b3a; text-align: right; direction: rtl; }
+  .rvhe { display: block; font: calc(18px * var(--hz, 1))/1.65 "SBL Hebrew", "Frank Ruehl CLM", "David", "Times New Roman", serif; }
+  .rvhe b { color: #8a2b3a; }
+  .rven { display: block; direction: ltr; text-align: left; unicode-bidi: isolate; font: calc(15.5px * var(--ez, 1))/1.55 Georgia, "Times New Roman", serif;
+          margin-top: 5px; padding-top: 5px; border-top: 1px dotted #d3a5ac; }
+  .rvcr { display: block; font: 11px system-ui, sans-serif; color: #85636a; margin-top: 3px; }
+  #txB.noRv .rvb, #txB.noRv .cm-rv, #txB.noRv .rvw, #txB.noEn .rven { display: none; }
+  /* with the Hebrew hidden there is no place for the marker: his glosses stand open under the English */
+  .rvw { display: none; grid-column: 1 / -1; }
+  #txB.noHe .rvw { display: block; }
+  #txB.noHe .rvw .cm { cursor: auto; }
+  #txB.noHe .rvw .hasEn .rvhe { display: none; }
+  /* text size panel */
+  #txSet { padding: 10px 16px; border-bottom: 1px solid var(--line); background: #fff; display: grid; gap: 8px; }
+  #txSet[hidden] { display: none; }
+  .szrow { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .szrow .nm { flex: 1; }
+  .szrow output { min-width: 48px; text-align: center; font-variant-numeric: tabular-nums; }
+  #txSet button { font: inherit; font-size: 14px; min-width: 44px; min-height: 40px; border-radius: 8px; border: 1px solid #b9c3cd;
+                  background: #fff; color: #22405c; cursor: pointer; }
+  #txSet button:disabled { opacity: .4; cursor: default; }
+  #txSet .rst { justify-self: end; padding: 0 14px; }
+  .txhead .hbtns { display: flex; flex: none; }
+  .txhead #txAa { font-size: 17px; font-weight: 700; }
+  .txhead #txAa[aria-expanded="true"] { background: rgba(255,255,255,.2); border-radius: 8px; }
+  .sz { direction: rtl; text-align: right; font-size: calc(16px * var(--hz, 1)); line-height: 1.6; background:#eef5fb; border-radius: 6px;
         padding: 6px 10px; margin: 6px 0; color:#10283f; }
   .sz { border-right: 3px solid #3b7ab8; }
   .sz .szl { direction: ltr; unicode-bidi: isolate; display:block; font: 700 10.5px/1.4 system-ui, sans-serif; letter-spacing: .06em;
@@ -1290,8 +1321,8 @@ def write_html(entries, params, out_path):
   .gl { background: #dcebf9; border-bottom: 2px solid #3b7ab8; border-radius: 3px; cursor: pointer; padding: 0 1px; }
   .gl.open { background: #b9d6f2; }
   #txB.noSt .gl { background: none; border-bottom: 0; cursor: auto; }
-  .glnote { font-size: 16px; margin: 4px 0 6px; }
-  .sten { display: block; direction: ltr; text-align: left; font: 15px/1.5 Georgia, 'Times New Roman', serif; color: #1d2b3a;
+  .glnote { font-size: calc(16px * var(--hz, 1)); margin: 4px 0 6px; }
+  .sten { display: block; direction: ltr; text-align: left; font: calc(15px * var(--ez, 1))/1.5 Georgia, 'Times New Roman', serif; color: #1d2b3a;
           margin-top: 3px; padding-top: 3px; border-top: 1px dotted #9db9d4; }
   .sten b { color: #1f4e79; }
   #txB.noEn .sten { display: none; }
@@ -1416,13 +1447,19 @@ def write_html(entries, params, out_path):
 </div>
 <div id="txm" hidden role="dialog" aria-modal="true" aria-labelledby="txT">
   <div class="txbox">
-    <div class="txhead"><b id="txT"></b><button id="txX" aria-label="Close">&#10005;</button></div>
+    <div class="txhead"><b id="txT"></b><span class="hbtns"><button id="txAa" aria-label="Text size" title="Text size" aria-expanded="false" aria-controls="txSet">Aa</button><button id="txX" aria-label="Close">&#10005;</button></span></div>
+    <div id="txSet" hidden>
+      <div class="szrow"><span class="nm">Hebrew text size</span><button data-k="HeSize" data-d="-10" aria-label="Smaller Hebrew">−</button><output id="szHeSize"></output><button data-k="HeSize" data-d="10" aria-label="Larger Hebrew">+</button></div>
+      <div class="szrow"><span class="nm">English text size</span><button data-k="EnSize" data-d="-10" aria-label="Smaller English">−</button><output id="szEnSize"></output><button data-k="EnSize" data-d="10" aria-label="Larger English">+</button></div>
+      <button class="rst" id="szReset">Back to normal</button>
+    </div>
     <div class="txbar" id="txbar">
       <button data-v="He" aria-pressed="true" title="Hebrew text">עברית</button>
       <button data-v="En" aria-pressed="true" title="English translation (Touger)">English</button>
       <button data-v="Notes" aria-pressed="false" title="Open all the English explanatory notes (or tap a number to open just one)">All notes</button>
       <button data-v="Dg" aria-pressed="true" title="Diagrams that illustrate the halakha">Diagrams</button>
       <button data-v="St" aria-pressed="false" title="Steinsaltz's modern Hebrew word-by-word explanation (needs a connection the first time)">Steinsaltz</button>
+      <button data-v="Rv" aria-pressed="true" title="Hasagot HaRaavad: the Raavad's glosses on the Rambam">ראב״ד</button>
     </div>
     <div id="txB"></div>
   </div>
@@ -2150,6 +2187,96 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
       list.map(x => '<p>' + x.h + (x.e ? '<span class="sten" dir="ltr" lang="en">' + x.e + '</span>' : '') + '</p>').join('') + '</div>' : '';
   }
 
+  /* The Raavad's glosses: texts_rv/<slug>.json (fetch_raavad.py), {c: {"perek:halakha": [[phrase, gloss, english, source]]}} */
+  const RV_NONE = /Mitzvot$|Transmission_of_the_Oral_Law$|Overview|Order_of_Prayer$/;
+  const RV_CREDIT = { G: 'English: Simon Glazer, 1927', A: 'English: AI translation' };
+  const rvFiles = new Map();
+  function loadRv(f) {
+    const slug = HSLUG[f.p[0]];
+    if (RV_NONE.test(slug)) return Promise.resolve([]);
+    if (!rvFiles.has(slug)) {
+      const pr = fetch('../texts_rv/' + slug.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '') + '.json')
+        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+      pr.catch(() => rvFiles.delete(slug));
+      rvFiles.set(slug, pr);
+    }
+    return rvFiles.get(slug).then(d => {
+      const out = [];
+      for (let h = f.lo; h <= f.hi; h++) out.push(d.c[f.p[1] + ':' + h] || []);
+      return out;
+    });
+  }
+  function rvHtml(g, k) {
+    return '<span class="cm cm-rv' + (g[2] ? ' hasEn' : '') + '" data-k="' + k + '"><span class="cml">השגת הראב״ד</span>' +
+      '<span class="rvhe" dir="rtl" lang="he">' + (g[0] ? '<b>' + g[0] + '.</b> ' : '') + g[1] + '</span>' +
+      '<span class="rven" dir="ltr" lang="en">' + (g[2] || '') + '<span class="rvcr">' + (RV_CREDIT[g[3]] || 'No English for this one yet') + '</span></span></span>';
+  }
+  /* where in the halakha (an offset into its text) the words he quotes end; the end of the halakha if not found */
+  function rvAnchor(text, phrase) {
+    const N = normHe(text);
+    const clean = s => normHe(s).n.trim();
+    const at = q => {
+      const i = q.length < 3 ? -1 : (' ' + N.n + ' ').indexOf(' ' + q + ' ');
+      if (i < 0) return -1;
+      let e = N.map[i + q.length - 1] + 1;
+      while (/[\u0591-\u05C7]/.test(text[e] || '')) e++;     // keep the last letter's nikud with it
+      return e;
+    };
+    const end = at(clean(phrase));
+    if (end >= 0) return end;
+    /* "opening words כו' עד closing words": the closing words if they are there, else the opening */
+    const parts = phrase.split(/(?:^|\s)ו?כו['׳]?(?=\s|$)|(?:^|\s)עד(?=\s|$)/).map(clean).filter(Boolean).reverse();
+    for (const p of parts) {
+      const w = p.split(' ');
+      /* spellings differ between the editions: the longest run of his words that is there, the last such run */
+      for (let c = w.length; c >= Math.min(2, w.length); c--)
+        for (let k = w.length - c; k >= 0; k--) {
+          const e = at(w.slice(k, k + c).join(' '));
+          if (e >= 0) return e;
+        }
+    }
+    return text.length;
+  }
+  /* put the markers into the Hebrew; run again whenever the Hebrew is redrawn (Steinsaltz highlights) */
+  function placeRv(hb, text) {
+    const list = hb.rvList, hl = hb.querySelector('.hl');
+    if (!list || !list.length) return;
+    const open = new Set(hb.rvOpen);
+    hl.querySelectorAll('.rvb, .cm-rv').forEach(n => n.remove());
+    list.map((g, k) => ({ k: k, at: rvAnchor(text, g[0]) })).sort((a, b) => b.at - a.at || b.k - a.k).forEach(x => {
+      const b = document.createElement('button');
+      b.className = 'rvb'; b.dataset.k = x.k; b.textContent = 'ראב״ד';
+      b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', 'Raavad on these words');
+      const tw = document.createTreeWalker(hl, NodeFilter.SHOW_TEXT,
+        n => n.parentElement.closest('.hn, .cm, .rvb') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT);
+      let n, pos = 0, done = false;
+      while (!done && (n = tw.nextNode())) {
+        if (x.at > pos + n.length) { pos += n.length; continue; }
+        const gl = n.parentElement.closest('.gl');
+        if (gl) { const nx = gl.nextElementSibling; (nx && nx.matches('.cm-st') ? nx : gl).after(b); }
+        else { n.splitText(x.at - pos); n.after(b); }
+        done = true;
+      }
+      if (!done) hl.append(b);
+      if (open.has(String(x.k))) rvToggle(b, true);
+    });
+  }
+  function addRv(i) {
+    const sec = document.getElementById('tx' + i);
+    loadRv(sefRef(shownItems[i])).then(per => {
+      if (!sec.isConnected) return;
+      sec.querySelectorAll('.hb').forEach((hb, j) => {
+        hb.rvList = per[j] || [];
+        hb.querySelector('.rvw').innerHTML = hb.rvList.map(rvHtml).join('');
+        placeRv(hb, shownHs[i][j]);
+      });
+      if (view.Notes) openAll(sec);
+    }).catch(() => {
+      if (sec.isConnected) sec.querySelector('.rvw').insertAdjacentHTML('beforebegin',
+        '<div class="rvw" style="display:block"><span class="rvcr">The Raavad\u2019s glosses need a connection the first time.</span></div>');
+    });
+  }
+
   const txCache = new Map();
   function fetchText(ref) {
     if (!txCache.has(ref)) {
@@ -2233,7 +2360,7 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
             '<div class="hl" dir="rtl" lang="he"><span class="hn">' + esc(f.pre) + (f.lo + j) + '</span>' + esc(t) + '</div>' +
             (e ? '<div class="eng" lang="en">' + enHtml(e[0]) + '</div>' + notesHtml(e[1]) :
                  en ? '' : '<div class="eng"><i>English not available (this text has none, or you are offline and have not opened it before).</i></div>') +
-            '<div class="dgs">' + dgHtml(f, j) + '</div><div class="stw"></div></div>' +
+            '<div class="dgs">' + dgHtml(f, j) + '</div><div class="stw"></div><div class="rvw"></div></div>' +
             (j === hs.length - 1 ? '<div class="mk en">■ END</div>' : '');
         }).join('');
         meta.insertAdjacentHTML('beforeend',
@@ -2242,6 +2369,7 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
         if (k === i) document.getElementById('tx' + i).scrollIntoView();
         shownHs[i] = hs;
         if (view.Notes) openAll(document.getElementById('tx' + i));
+        addRv(i);
         if (!txB.classList.contains('noSt')) addSt(i);
       }).catch(err => {
         const box = document.getElementById('txt' + i);
@@ -2327,6 +2455,7 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
            the rest stay in a list underneath */
         const rest = inlineGloss(hb, shownHs[i][j], f.pre + (f.lo + j), per[j] || []);
         hb.querySelector('.stw').innerHTML = stHtml(rest);
+        placeRv(hb, shownHs[i][j]);
       });
     }).catch(() => {
       const w = sec.querySelector('.stw');
@@ -2336,16 +2465,25 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
 
   /* reading prefs: which layers are shown; remembered across visits */
   const VIEW_KEY = 'rambam-yad-view-v1';
-  const view = { He: true, En: true, Notes: false, St: false, Dg: true };
+  const view = { He: true, En: true, Notes: false, St: false, Dg: true, Rv: true, HeSize: 100, EnSize: 100 };
   try { Object.assign(view, JSON.parse(localStorage.getItem(VIEW_KEY) || '{}')); } catch (e) { /* ignore */ }
   /* notes always start closed: "All notes" lasts only until the next text is opened */
   view.Notes = false;
+  const SIZE_MIN = 70, SIZE_MAX = 200;   // per cent
+  function saveView() { try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch (err) { /* ignore */ } }
   function applyView() {
     txB.classList.toggle('noHe', !view.He);
     txB.classList.toggle('noEn', !view.En);
     txB.classList.toggle('allNotes', view.Notes);
     txB.classList.toggle('noSt', !view.St);
     txB.classList.toggle('noDg', !view.Dg);
+    txB.classList.toggle('noRv', !view.Rv);
+    [['HeSize', '--hz'], ['EnSize', '--ez']].forEach(([k, v]) => {
+      view[k] = Math.min(SIZE_MAX, Math.max(SIZE_MIN, Math.round(+view[k]) || 100));
+      txB.style.setProperty(v, view[k] / 100);
+      document.getElementById('sz' + k).textContent = view[k] + '%';
+      document.querySelectorAll('#txSet [data-k="' + k + '"]').forEach(b => { b.disabled = +b.dataset.d < 0 ? view[k] <= SIZE_MIN : view[k] >= SIZE_MAX; });
+    });
     txB.classList.toggle('sbs', view.He && view.En);
     document.querySelectorAll('#txbar button').forEach(b => b.setAttribute('aria-pressed', view[b.dataset.v] ? 'true' : 'false'));
   }
@@ -2353,13 +2491,42 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
     const b = e.target.closest('button'); if (!b) return;
     const v = b.dataset.v; view[v] = !view[v];
     if (!view.He && !view.En) view[v === 'He' ? 'En' : 'He'] = true;   // never show nothing
-    try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch (err) { /* ignore */ }
+    saveView();
     applyView();
     if (v === 'Notes') openAll(txB, view.Notes);
     if (v === 'St' && view.St) shownItems.forEach((it, i) => {
       if (shownHs[i] && !txB.querySelector('#tx' + i + ' .stw:not(:empty)') && !txB.querySelector('#tx' + i + ' .gl')) addSt(i);
     });
   });
+  /* text sizes: kept on this device, like the rest of the view. The line being read stays put while the text grows */
+  function resizeText(change) {
+    const top = txB.getBoundingClientRect().top;
+    const at = [...txB.querySelectorAll('.hb')].find(h => h.getBoundingClientRect().bottom > top);
+    const was = at && at.getBoundingClientRect();
+    change(); saveView(); applyView();
+    if (at && was.top < top) {
+      const now = at.getBoundingClientRect();
+      txB.scrollTop += now.top - top + (top - was.top) / was.height * now.height;
+    }
+  }
+  const txAa = document.getElementById('txAa'), txSet = document.getElementById('txSet');
+  txAa.addEventListener('click', () => { txSet.hidden = !txSet.hidden; txAa.setAttribute('aria-expanded', String(!txSet.hidden)); });
+  txSet.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    resizeText(() => { if (b.id === 'szReset') view.HeSize = view.EnSize = 100; else view[b.dataset.k] += +b.dataset.d; });
+  });
+  /* tap a Raavad marker to open/close his gloss right there */
+  function rvToggle(b, open) {
+    const src = b.closest('.hb').querySelector('.rvw .cm-rv[data-k="' + b.dataset.k + '"]');
+    if (!src) return;
+    const box = b.nextElementSibling && b.nextElementSibling.matches('.cm-rv') ? b.nextElementSibling : null;
+    if (open === undefined) open = !box;
+    if (box && !open) box.remove();
+    if (!box && open) { const c = src.cloneNode(true); c.title = 'Tap to close'; b.after(c); }
+    b.setAttribute('aria-expanded', open ? 'true' : 'false');
+    const hb = b.closest('.hb'), now = hb.rvOpen = hb.rvOpen || new Set();   // so a redraw of the Hebrew can reopen it
+    if (open) now.add(b.dataset.k); else now.delete(b.dataset.k);
+  }
   /* tap a highlighted Hebrew phrase to open/close its Steinsaltz note */
   function glToggle(g, open) {
     const n = g.closest('.hb').querySelector('.glnote[data-k="' + g.dataset.k + '"]');
@@ -2389,6 +2556,7 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
     if (open === undefined) open = true;
     root.querySelectorAll('.fn').forEach(b => fnToggle(b, open));
     root.querySelectorAll('.gl').forEach(g => glToggle(g, open));
+    root.querySelectorAll('.rvb').forEach(b => rvToggle(b, open));
   }
   txB.addEventListener('keydown', e => {
     const g = e.target.closest && e.target.closest('.gl');
@@ -2397,7 +2565,8 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
   /* tap a note number to open/close just that note */
   txB.addEventListener('click', e => {
     const c = e.target.closest('.cm');
-    if (c) { const m = c.previousElementSibling; if (m && m.matches('.gl')) glToggle(m, false); else if (m && m.matches('.fn')) fnToggle(m, false); return; }
+    if (c) { const m = c.previousElementSibling; if (m && m.matches('.gl')) glToggle(m, false); else if (m && m.matches('.fn')) fnToggle(m, false); else if (m && m.matches('.rvb')) rvToggle(m, false); return; }
+    const r = e.target.closest('.rvb'); if (r) { rvToggle(r); return; }
     const g = e.target.closest('.gl'); if (g) { if (!txB.classList.contains('noSt')) glToggle(g); return; }
     const b = e.target.closest('.fn'); if (b) fnToggle(b);
   });
@@ -2573,8 +2742,8 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     });
   }).catch(function () {});
 
-  /* Make the whole library available offline: Hebrew, English and the English Steinsaltz notes
-     (this site's own files, ~37 MB) first, then Steinsaltz's Hebrew live from Sefaria, one perek per
+  /* Make the whole library available offline: Hebrew, English, the English Steinsaltz notes
+     and the Raavad (this site's own files, ~38 MB) first, then Steinsaltz's Hebrew live from Sefaria, one perek per
      request. Each list starts where the learner is up to, so the coming days are saved first. The
      service worker stores each response as it passes through; this asks for them a few at a time,
      skipping what is already stored, and resumes whenever the app is opened or comes back on screen. */
@@ -2591,6 +2760,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
       order.forEach(function (p) {
         var file = fileOf(p), slug = HSLUG[p[0]];
         add(local, '../texts/' + file); add(local, '../texts_en/' + file); add(local, '../texts_st_en/' + file);
+        if (!/Mitzvot$|Transmission_of_the_Oral_Law$|Overview|Order_of_Prayer$/.test(slug)) add(local, '../texts_rv/' + file);
         if (!/Mitzvot$|Transmission_of_the_Oral_Law$/.test(slug))
           add(remote, 'https://www.sefaria.org/api/texts/' + encodeURIComponent('Steinsaltz on ' + slug.replace(/_/g, ' ').replace(' Their ', ' their ') +
               ' ' + p[1] + ':1-' + p[4]) + '?context=0&commentary=0');

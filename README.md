@@ -400,6 +400,9 @@ with the decisions in [docs/adr/](docs/adr/) and the terms in [GLOSSARY.md](GLOS
   `GITHUB_CLIENT_SECRET` secret were set up by hand and deploys never touch them.
   The deployed site is exactly the committed files: run `generate_schedule.py`
   and commit its output first.
+- **Trying a change before it goes live:** work on a branch, then `bash scripts/publish-test.sh` puts it at
+  <https://shmuli9.github.io/rambam-schedule/test/output/rambam_schedule.html> (no sign-in there; progress stays in
+  that browser). Merge to `main` only once the owner has checked it on their phone.
 - **Running it locally:** `cd worker && npm ci && npm run dev`, then open
   `http://localhost:8796/output/rambam_schedule.html` (not 8787: finances uses that, and its service
   worker would answer). **Sign in** there signs in a
@@ -413,7 +416,7 @@ halachot with **START**/**END** markers. The text comes from `texts/<hilchot>.js
 Hebrew version as the word counts, halacha counts verified).
 While the app is open, the page downloads the whole library in the background into
 its own Cache Storage bucket (`rambam-texts-v1`), which deploys never clear: first
-this site's Hebrew, English and English-Steinsaltz files (~37 MB, a few seconds on
+this site's Hebrew, English, English-Steinsaltz and Raavad files (~38 MB, a few seconds on
 wifi), then Steinsaltz's Hebrew from Sefaria one perek at a time (a few minutes).
 Each list starts at the day the learner is up to. It pauses when the app goes to the
 background and resumes when it comes back; the line under the controls shows how
@@ -427,3 +430,11 @@ far it has got. Texts are served cache-first, and a missing one gives up after 2
   Shown beside/under each halakha in the day's text modal; tap a numbered marker to open that note in place, in a boxed "Translator's note" (or "All notes" to open them all). Highlighted Steinsaltz phrases open the same way, boxed as "Commentary · Steinsaltz".
 - Steinsaltz's modern Hebrew word notes are **not** bundled (all rights reserved); the modal fetches them live from
   Sefaria when the "Steinsaltz" toggle is on and the service worker keeps them for offline re-reading.
+- **The Raavad.** `fetch_raavad.py` downloads the Hasagot HaRaavad (2,060 glosses, from Sefaria) into `texts_rv/`. A
+  ראב״ד marker sits right after the words he comments on (at the end of the halakha when they can't be found in it);
+  tap it to open his gloss there. The English is Simon Glazer's (1927, public domain) for Sefer Madda, and an AI
+  translation, labelled as such, from `data/raavad_en/` for Sefer Ahavah. The rest show Hebrew only so far: add
+  `data/raavad_en/<hilchot>.json` (`{"perek:halacha:number": "English"}`) and run `python fetch_raavad.py --build`.
+  `raavad_chunks.py` splits the work into small resumable chunks (`status` shows what is left).
+- **Text size.** **Aa** at the top of the reading pane sets the Hebrew and English sizes separately (70-200%), notes
+  and commentaries included. Kept on each device, not in the Record.
