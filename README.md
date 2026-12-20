@@ -433,7 +433,8 @@ far it has got. Texts are served cache-first, and a missing one gives up after 2
 - **The Raavad.** `fetch_raavad.py` downloads the Hasagot HaRaavad (2,060 glosses, from Sefaria) into `texts_rv/`. A
   ראב״ד marker sits right after the words he comments on (at the end of the halakha when they can't be found in it);
   tap it to open his gloss there. The English is an AI translation, labelled as such, from `data/raavad_en/`: Sefer
-  Madda (Sonnet, then corrected against the Hebrew) and Sefer Ahavah (Opus). Trial on both: Sonnet is good enough to do
+  Madda (Sonnet, then corrected against the Hebrew), Sefer Ahavah (Opus) and Sefer Zemanim (Opus, with the Maggid Mishneh
+  and Kesef Mishneh beside it; Shofar/Sukkah/Lulav and Shekalim by Sonnet, then corrected). Trial on both: Sonnet is good enough to do
   the rest with a check; Haiku is not (about one gloss in eight wrong). Without our own English, Simon Glazer's (1927,
   public domain, Sefer Madda only) is used. The rest show Hebrew only so far: add
   `data/raavad_en/<hilchot>.json` (`{"perek:halacha:number": "English"}`) and run `python fetch_raavad.py --build`.
