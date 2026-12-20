@@ -31,7 +31,12 @@ for (const d of DIRS) cpSync(join(ROOT, d), join(OUT, d), { recursive: true, fil
   for (const f of files) h.update(f).update(readFileSync(join(ROOT, f)));
   const build = h.digest("hex").slice(0, 12);
   if (!sw.includes("@@BUILD@@")) throw new Error("sw.js has no @@BUILD@@ placeholder");
-  writeFileSync(join(OUT, "sw.js"), sw.replace("@@BUILD@@", build));
+  // A hash of each file that gets filled in over time, so installed apps download only those that changed.
+  // Line endings are normalised: these are text files, and a Windows checkout has CRLF where the site serves LF.
+  const sums = ["texts_st_en", "texts_rv", "diagrams"].flatMap((d) => readdirSync(join(OUT, d)).map((f) =>
+    `'${d}/${f}':'${createHash("sha256").update(readFileSync(join(OUT, d, f), "utf8").replace(/\r\n/g, "\n")).digest("hex").slice(0, 10)}'`));
+  if (!sw.includes("/*@@SUMS@@*/")) throw new Error("sw.js has no @@SUMS@@ placeholder");
+  writeFileSync(join(OUT, "sw.js"), sw.replace("@@BUILD@@", build).replace("/*@@SUMS@@*/", sums.join(",")));
   console.log(`Service worker version ${build}`);
 }
 

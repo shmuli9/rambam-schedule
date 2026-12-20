@@ -1730,6 +1730,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     function run() {
       if (running || complete || !navigator.onLine || (navigator.connection && navigator.connection.saveData)) return;
       running = true;
+      if (navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage('refresh');
       var all = urls(), total = all.local.length + all.remote.length, done = 0, failed = 0, lists;
       try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* ignore */ }
       function tick() {

@@ -52,6 +52,39 @@ function store(cache, req, res) {
   return res;
 }
 
+/* The English Steinsaltz notes, the Raavad and the diagrams change as the translations are filled in.
+ * SUMS (filled in by scripts/build-site.mjs) is a short hash of each, so a stored copy that is still
+ * right is never downloaded again and a changed one is fetched once. */
+const SUMS = {/*@@SUMS@@*/};
+const checked = new Set();
+function sumKey(u) { return new URL(u).pathname.split('/').slice(-2).join('/'); }
+async function isCurrent(key, res) {
+  if (!SUMS[key] || checked.has(key)) return true;
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', await res.clone().arrayBuffer()));
+  const ok = Array.from(d.slice(0, 5), b => b.toString(16).padStart(2, '0')).join('') === SUMS[key];
+  if (ok) checked.add(key);
+  return ok;
+}
+async function current(cache, req) {
+  const hit = await cache.match(req, { ignoreSearch: true });
+  if (hit && await isCurrent(sumKey(req.url), hit)) return hit;
+  try {
+    const res = await fetchWithin(req, hit ? 8000 : 20000, { cache: 'no-cache' });
+    if (res.ok) await cache.put(req, res.clone());
+    return res.ok || !hit ? res : hit;
+  } catch (err) {
+    if (hit) return hit;
+    throw err;
+  }
+}
+/* the page asks for this after opening: bring stored copies that have changed up to date for offline use */
+self.addEventListener('message', e => {
+  if (e.data !== 'refresh') return;
+  e.waitUntil(caches.open(TEXT_CACHE).then(async cache => {
+    for (const req of await cache.keys()) if (SUMS[sumKey(req.url)]) await current(cache, req).catch(() => {});
+  }));
+});
+
 self.addEventListener('fetch', e => {
   const req = e.request;
   const url = new URL(req.url);
@@ -62,20 +95,9 @@ self.addEventListener('fetch', e => {
   /* sign-in and syncing always go straight to the network: a cached copy would swallow the
    * sign-in redirects */
   if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) return;
-  /* the English Steinsaltz notes, the Raavad's English and the diagrams are still being filled in: ask
-   * the network first, so new English shows the first time a halakha is opened. The stored copy is for
-   * when there is no signal or it takes over 4 seconds; a late answer is still stored for next time. */
+  /* still being filled in: the stored copy, unless this version of the app has a newer one */
   if (/\/(texts_(st_en|rv)\/[^/]+\.json|diagrams\/[^/]+)$/.test(url.pathname)) {
-    const fresh = fetch(req, { cache: 'no-cache' }).then(res =>
-      res.ok ? caches.open(TEXT_CACHE).then(cache => cache.put(req, res.clone())).then(() => res) : res);
-    e.waitUntil(fresh.catch(() => {}));
-    e.respondWith(
-      caches.open(TEXT_CACHE).then(cache => cache.match(req, { ignoreSearch: true })).then(hit => {
-        if (!hit) return fresh;
-        const slow = new Promise(r => setTimeout(() => r(hit), 4000));
-        return Promise.race([fresh.then(res => res.ok ? res : hit, () => hit), slow]);
-      })
-    );
+    e.respondWith(caches.open(TEXT_CACHE).then(cache => current(cache, req)));
     return;
   }
   if (steinsaltz || /\/texts(_en)?\/[^/]+\.json$/.test(url.pathname)) {
