@@ -31,4 +31,4 @@ With a prefix (ו, ד, כ, ל, ב, ש, מ) the same expansion applies. If an exp
 
 ## If the chunk has a `commentary` field
 
-It holds the Maggid Mishneh and/or Kessef Mishneh on that halacha. Use it to understand what the Raavad means: which Gemara he has in mind, what an abbreviation stands for, which reading is at issue. It is not his. Do not translate it, do not bring its arguments or sources into the English, and remember that it often quotes him in other words or argues against him. Where it contradicts his own words in `gloss`, the gloss wins.
+It holds the Maggid Mishneh and/or Kessef Mishneh on that halacha. Use it to understand what the Raavad means: which Gemara he has in mind, what an abbreviation stands for, which reading is at issue. It is not his. Do not translate it, do not bring its arguments or sources into the English, and remember that it often quotes him in other words or argues against him. If it says outright how the Raavad understood a word, follow that. Where it contradicts his own words in `gloss`, the gloss wins.
