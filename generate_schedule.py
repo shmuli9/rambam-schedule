@@ -1355,6 +1355,33 @@ def write_html(entries, params, out_path):
     #txB.sbs .hb > .fns, #txB.sbs .hb > .sz { grid-column: 1 / -1; }
     #txB.sbs .hb > .glnotes { grid-column: 1 / -1; grid-row: 2; }
   }
+  /* a phone held sideways is wide but short: the text fills the whole screen, the title, buttons and
+     close button share one slim row, and Hebrew | English sit side by side */
+  @media screen and (orientation: landscape) and (max-height: 500px) {
+    #txm { padding: 0; }
+    .txbox { width: 100%; height: 100%; border-radius: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+             grid-template-rows: auto auto minmax(0, 1fr); }
+    .txhead { display: contents; }
+    #txT, .txbar, .txhead .hbtns { grid-row: 1; background: var(--head); padding-top: calc(4px + var(--st)); padding-bottom: 4px; }
+    #txT { grid-column: 1; color: #fff; font-size: 14px; line-height: 1.25; gap: 0; justify-content: center; white-space: nowrap;
+           padding-left: calc(12px + var(--sl)); }
+    #txT .en2 { font-size: 11px; }
+    .txbar { grid-column: 2; flex-wrap: nowrap; align-items: center; justify-content: safe center; gap: 6px; border-bottom: 0;
+             padding-left: 12px; padding-right: 8px; overflow-x: auto; scrollbar-width: none; }
+    .txbar button { flex: none; font-size: 13px; min-height: 36px; padding: 0 11px; background: transparent;
+                    border-color: rgba(255,255,255,.45); color: #fff; }
+    .txbar button[aria-pressed="true"] { background: #fff; border-color: #fff; color: var(--head); }
+    .txhead .hbtns { grid-column: 3; align-items: center; padding-right: calc(4px + var(--sr)); }
+    #txSet { grid-column: 1 / -1; grid-row: 2; grid-template-columns: 1fr 1fr auto; align-items: center; column-gap: 20px;
+             padding: 6px calc(12px + var(--sr)) 6px calc(12px + var(--sl)); }
+    #txB { grid-column: 1 / -1; grid-row: 3; padding: 0 calc(12px + var(--sr)) calc(12px + var(--sb)) calc(12px + var(--sl)); }
+    .txit h3 { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: baseline; gap: 16px; margin-top: 8px; }
+    .txit .meta { margin-bottom: 4px; }
+    #txB.sbs .hb { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 20px; }
+    #txB.sbs .hb > .hl { grid-column: 2; grid-row: 1; }
+    #txB.sbs .hb > .eng { grid-column: 1; grid-row: 1; }
+    #txB.sbs .hb > .stw { grid-column: 1 / -1; }
+  }
   @media print {
     #txm { display: none !important; }
     #todayBtn { display: none !important; }
@@ -2509,6 +2536,25 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
       txB.scrollTop += now.top - top + (top - was.top) / was.height * now.height;
     }
   }
+  /* turning the phone re-flows the text: stay at the halakha being read */
+  let place = null;
+  function notePlace() {
+    if (place && place.w !== txB.clientWidth) return;   // mid-turn: the old place is still the right one
+    const top = txB.getBoundingClientRect().top;
+    const hb = [...txB.querySelectorAll('.hb')].find(h => h.getBoundingClientRect().bottom > top);
+    if (!hb) { place = null; return; }
+    const b = hb.getBoundingClientRect();
+    place = { hb: hb, w: txB.clientWidth, at: (top - b.top) / b.height };
+  }
+  txB.addEventListener('scroll', notePlace, { passive: true });
+  window.addEventListener('resize', () => {
+    if (txm.hidden || !place || !place.hb.isConnected || place.w === txB.clientWidth) return;
+    if (place.at > 0) {
+      const b = place.hb.getBoundingClientRect();
+      txB.scrollTop += b.top - txB.getBoundingClientRect().top + place.at * b.height;
+    }
+    place.w = txB.clientWidth;
+  });
   const txAa = document.getElementById('txAa'), txSet = document.getElementById('txSet');
   txAa.addEventListener('click', () => { txSet.hidden = !txSet.hidden; txAa.setAttribute('aria-expanded', String(!txSet.hidden)); });
   txSet.addEventListener('click', e => {
