@@ -1616,7 +1616,7 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
 
   /* ---- where am I in the day: start, end, the halakha being read, a mark for each halakha ---- */
   const pg = document.getElementById('pg'), pgF = document.getElementById('pgF');
-  let pgPts = [], pgFor = null, pgRaf = 0;
+  let pgPts = [], pgFor = null, pgRaf = 0, pgWords = 1;
   function pgPoints() {
     pgPts = [];
     shownItems.forEach((it, i) => {
@@ -1636,14 +1636,19 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
     const ready = pgPts.length && pgPts.every(p => {
       const e = document.querySelector('#txt' + p.i + ' .hb[data-j="' + p.j + '"]');
       if (!e) return false;
-      const b = e.getBoundingClientRect(); p.y = b.top + base; p.end = b.bottom + base;
+      const b = e.getBoundingClientRect(), he = e.querySelector('.hl').getBoundingClientRect(), h = he.height ? he : b;
+      p.y = b.top + base; p.top = h.top + base; p.end = h.bottom + base;
       return true;
     });
     pg.hidden = pgF.hidden = !ready;
     if (!ready) return;
     txm.classList.toggle('noMargin', parseFloat(getComputedStyle(txB).paddingRight) < 50);
     const a = pgPts[0], z = pgPts[pgPts.length - 1];
-    const at = p => (p.y - a.y) / (z.end - a.y) * 100;
+    /* progress is counted in words of the Hebrew text alone: the English and the notes don't move it */
+    let sum = 0;
+    pgPts.forEach(p => { p.words = plain((shownHs[p.i] || [])[p.j] || '').split(' ').length; p.from = sum; sum += p.words; });
+    pgWords = sum;
+    const at = p => p.from / pgWords * 100;
     const marks = side => '<div class="pgt' + (pgPts.length > 40 ? ' many' : '') + '">' + pgPts.slice(1).map((p, k) =>
       '<i' + (p.i !== pgPts[k].i ? ' class="pk"' : '') + ' style="' + side + ':' + at(p).toFixed(2) + '%"></i>').join('') + '</div>';
     const tall = (p, c) => '<div class="pgw ' + c + '"><b>' + esc(p.name) + '</b>' + (p.perek ? '<span>פרק ' + p.perek + '</span>' : '') +
@@ -1658,10 +1663,10 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
   function pgMove() {
     if (txm.hidden || pg.hidden || !pg.firstChild) return;
     const max = txB.scrollHeight - txB.clientHeight, s = max > 0 ? Math.min(1, Math.max(0, txB.scrollTop / max)) : 1;
-    const y = txB.scrollTop + s * txB.clientHeight, y0 = pgPts[0].y, y1 = pgPts[pgPts.length - 1].end;
-    const part = Math.min(1, Math.max(0, (y - y0) / (y1 - y0))) * 100;
+    const y = txB.scrollTop + s * txB.clientHeight;
     let c = 0; pgPts.forEach((p, k) => { if (p.y <= y + 1) c = k; });
-    const now = pgPts[c], count = (c + 1) + ' of ' + pgPts.length;
+    const now = pgPts[c], part = (now.from + now.words * Math.min(1, Math.max(0, (y - now.top) / (now.end - now.top)))) / pgWords * 100;
+    const count = (c + 1) + ' of ' + pgPts.length;
     pg.querySelector('.pgfill').style.height = 'calc(' + part + '% - 3px)';
     pg.querySelector('.pgn.a').innerHTML = (now.perek ? 'פרק ' + now.perek : '') + '<b>' + now.no + '</b>';
     pg.querySelector('.pgn.z').innerHTML = '<b>' + count + '</b>' + Math.round(part) + '%';
@@ -1829,7 +1834,24 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     if (pane && !pane.hidden) { reloadPending = true; return; }
     location.reload();
   }
+  /* The browser neither looks for a new version nor switches to one while the service worker is busy, and
+     saving the library keeps it busy for many minutes. So: look first, save afterwards, and stop saving
+     while a new version is on its way in. */
+  var updating = false, resumeSaving = function () {};
+  function incoming(w) {
+    if (!w || !navigator.serviceWorker.controller) return;   // the very first install is not an update
+    updating = true;
+    var over = function () { if (updating) { updating = false; resumeSaving(); } };
+    w.addEventListener('statechange', function () { if (w.state === 'redundant') over(); });
+    setTimeout(over, 60000);                                 // something else holds it up: carry on saving
+  }
+  function look(reg) {
+    if (reg.waiting) { incoming(reg.waiting); reg.waiting.postMessage('switch'); }
+    if (!navigator.onLine) return Promise.resolve();
+    return Promise.race([reg.update().catch(function () {}), new Promise(function (r) { setTimeout(r, 10000); })]);
+  }
   navigator.serviceWorker.addEventListener('controllerchange', function () {
+    updating = false; resumeSaving();
     if (hadController) reloadIfIdle();   // a new version just took over
     hadController = true;
   });
@@ -1838,11 +1860,14 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     if (pane) new MutationObserver(function () { if (reloadPending && pane.hidden) location.reload(); })
       .observe(pane, { attributes: true, attributeFilter: ['hidden'] });
   })();
-  navigator.serviceWorker.register('../sw.js').then(function (reg) {
+  var looked = navigator.serviceWorker.register('../sw.js').then(function (reg) {
+    reg.addEventListener('updatefound', function () { incoming(reg.installing); });
+    incoming(reg.installing);
     /* an installed app resumed from the background never navigates, so look for a new version then */
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible' && navigator.onLine) reg.update().catch(function () {});
+      if (document.visibilityState === 'visible') looked = look(reg);
     });
+    return look(reg);
   }).catch(function () {});
 
   /* Make the whole library available offline: Hebrew, English, the English Steinsaltz notes
@@ -1871,7 +1896,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
       return { local: local, remote: remote };
     }
     function run() {
-      if (running || complete || !navigator.onLine || (navigator.connection && navigator.connection.saveData)) return;
+      if (running || complete || updating || !navigator.onLine || (navigator.connection && navigator.connection.saveData)) return;
       running = true;
       if (navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage('refresh');
       var all = urls(), total = all.local.length + all.remote.length, done = 0, failed = 0, lists;
@@ -1883,7 +1908,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
       }
       function worker(list, pause) {
         return function next() {
-          if (!list.length || document.visibilityState === 'hidden') return Promise.resolve();
+          if (!list.length || updating || document.visibilityState === 'hidden') return Promise.resolve();
           var u = list.shift();
           return fetch(u).then(function (r) { if (!r.ok && r.status !== 404) throw new Error(r.status); return r.arrayBuffer(); })
             .then(function () { done++; }, function () { failed++; })
@@ -1910,15 +1935,17 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
         .then(function () { var rem = worker(lists.remote, 100); return Promise.all([rem(), rem(), rem()]); })
         .then(function () {
           running = false;
-          if (lists.local.length + lists.remote.length) { say(''); return; }   // paused: went to the background
+          if (lists.local.length + lists.remote.length) { say(''); return; }   // paused: went to the background, or a new version is coming in
           complete = !failed; tick();
           if (complete) setTimeout(function () { say(''); }, 8000);
         });
       }).catch(function () { running = false; });
     }
-    navigator.serviceWorker.ready.then(function () { setTimeout(run, 1500); });
-    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(run, 1500); });
-    window.addEventListener('online', function () { setTimeout(run, 1500); });
+    function soon() { setTimeout(function () { looked.then(run); }, 1500); }
+    resumeSaving = soon;
+    navigator.serviceWorker.ready.then(soon);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') soon(); });
+    window.addEventListener('online', soon);
   })();
 }
 </script>

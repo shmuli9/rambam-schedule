@@ -6,7 +6,7 @@
  * changes this file: the browser then installs the new version behind the open app, and the page
  * reloads into it (see the end of the schedule page). Paths are relative.
  */
-const CACHE = 'rambam-yad-3fea7a9e4501';
+const CACHE = 'rambam-yad-a0cd683fc091';
 /* The Hebrew text (texts/*.json, ~12 MB), the English translation (texts_en/*.json, ~17 MB), the
  * English Steinsaltz notes, the Raavad (texts_rv/*.json) and Steinsaltz's Hebrew glosses fetched from Sefaria live in their own
  * cache: each file is stored on first use (the page downloads them all in the background), the texts are read
@@ -79,9 +79,10 @@ async function current(cache, req) {
 }
 /* the page asks for this after opening: bring stored copies that have changed up to date for offline use */
 self.addEventListener('message', e => {
+  if (e.data === 'switch') { self.skipWaiting(); return; }   // a new version left waiting by an earlier visit
   if (e.data !== 'refresh') return;
   e.waitUntil(caches.open(TEXT_CACHE).then(async cache => {
-    for (const req of await cache.keys()) if (SUMS[sumKey(req.url)]) await current(cache, req).catch(() => {});
+    for (const req of await cache.keys()) if (!self.registration.installing && !self.registration.waiting && SUMS[sumKey(req.url)]) await current(cache, req).catch(() => {});
   }));
 });
 
