@@ -79,9 +79,10 @@ async function current(cache, req) {
 }
 /* the page asks for this after opening: bring stored copies that have changed up to date for offline use */
 self.addEventListener('message', e => {
+  if (e.data === 'switch') { self.skipWaiting(); return; }   // a new version left waiting by an earlier visit
   if (e.data !== 'refresh') return;
   e.waitUntil(caches.open(TEXT_CACHE).then(async cache => {
-    for (const req of await cache.keys()) if (SUMS[sumKey(req.url)]) await current(cache, req).catch(() => {});
+    for (const req of await cache.keys()) if (!self.registration.installing && !self.registration.waiting && SUMS[sumKey(req.url)]) await current(cache, req).catch(() => {});
   }));
 });
 
