@@ -292,6 +292,24 @@
   }
   .glnote b { color: #1f4e79; }
   #txB.noSt .cm-st, #txB.noEn .cm-fn { display: none; }
+  /* where am I in the day: #pg sits in the side margins of a phone held sideways, #pgF is a bar along the bottom otherwise.
+     Both show the day's start and end, the halakha being read, and a mark where each halakha starts (longer: a new perek) */
+  .txbox { position: relative; }
+  #pg { display: none; }
+  #pg[hidden], #pgF[hidden] { display: none !important; }
+  #pg, #pgF { font: 11px/1.25 system-ui, sans-serif; color: #22405c; }
+  .pgs { color: #1e6b34; } .pge { color: #a52a1f; }
+  #pgF { flex: none; position: relative; direction: rtl; display: flex; align-items: center; gap: 8px; background: #f5f6f8;
+         border-top: 1px solid #cfd6dd; padding: 13px 12px calc(6px + var(--sb)); font-size: 12.5px; }
+  #pgF > span { position: relative; } #pgF .pgs, #pgF .pge { flex: 1 1 0; font-weight: 600; } #pgF .pge { text-align: left; }
+  #pgF .pgc { flex: none; text-align: center; white-space: nowrap; font-size: 11.5px; } #pgF .pgc b { display: block; font-size: 16px; }
+  .pgfill { position: absolute; background: #cfe2f5; }
+  #pgF .pgfill { top: 0; right: 0; bottom: 0; }
+  #pgF .pgfill::after { content: ''; position: absolute; left: 0; top: 0; width: 3px; height: 12px; background: var(--head); }
+  .pgt i { position: absolute; background: #8397aa; } .pgt i.pk { background: var(--head); }
+  #pgF .pgt i { top: 0; width: 1.5px; height: 6px; } #pgF .pgt i.pk { width: 3px; height: 11px; }
+  .pgt.many i:not(.pk) { opacity: .55; }
+  #txm:has(#pgF:not([hidden])) #txB { padding-bottom: 16px; }
   @media (max-width: 600px) {
     /* full screen: the blue header runs up under the status bar, its contents below it */
     #txm { padding: 0; }
@@ -334,6 +352,22 @@
     #txB.sbs .hb > .hl { grid-column: 2; grid-row: 1; }
     #txB.sbs .hb > .eng { grid-column: 1; grid-row: 1; }
     #txB.sbs .hb > .stw { grid-column: 1 / -1; }
+    #pgF { display: none; }
+    #pg { display: block; position: absolute; inset: 0; grid-area: 3 / 1 / 4 / -1; pointer-events: none; overflow: hidden; z-index: 1; }
+    #txm:has(#pgF:not([hidden])) #txB { padding-bottom: calc(12px + var(--sb)); }
+    #pg .pgl { position: absolute; left: 0; top: 0; bottom: 0; width: calc(4px + var(--sl)); background: #f3f5f8; }
+    #pg .pgfill { top: 0; left: 0; right: 0; border-bottom: 3px solid var(--head); }
+    #pg .pgt i { right: 0; height: 1.5px; width: 8px; } #pg .pgt i.pk { height: 3px; width: 12px; }
+    #pg .pgn, #pg .pgw { position: absolute; text-align: center; direction: rtl; }
+    #pg .pgn { left: 3px; right: 13px; }
+    #pg .pgn.a { top: 10px; } #pg .pgn.a b { display: block; font-size: 24px; line-height: 1.1; color: var(--head); }
+    #pg .pgn.z { bottom: calc(4px + var(--sb)); direction: ltr; } #pg .pgn.z b { display: block; font-size: 14px; }
+    #pg .pgw { right: 4px; width: var(--sr); } #pg .pgw b, #pg .pgw span { display: block; } #pg .pgw b:last-of-type { font-size: 13px; }
+    #pg .pgw.pgs { top: 8px; } #pg .pgw.pge { bottom: calc(4px + var(--sb)); }
+    /* no reserved margins (some Android phones, a small window): the bar along the bottom instead */
+    #txm.noMargin #pg { display: none; }
+    #txm.noMargin #pgF { display: flex; grid-column: 1 / -1; grid-row: 4; padding-top: 9px; padding-bottom: calc(3px + var(--sb)); }
+    #txm.noMargin #pgF .pgc b { display: inline; margin-left: 8px; }
   }
   @media print {
     #txm { display: none !important; }
@@ -442,6 +476,8 @@
       <button data-v="Rv" aria-pressed="true" title="Hasagot HaRaavad: the Raavad's glosses on the Rambam">ראב״ד</button>
     </div>
     <div id="txB"></div>
+    <div id="pg" aria-hidden="true" hidden></div>
+    <div id="pgF" aria-hidden="true" hidden></div>
   </div>
 </div>
 <script>
@@ -1577,6 +1613,67 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
     const b = e.target.closest('.fn'); if (b) fnToggle(b);
   });
   applyView();
+
+  /* ---- where am I in the day: start, end, the halakha being read, a mark for each halakha ---- */
+  const pg = document.getElementById('pg'), pgF = document.getElementById('pgF');
+  let pgPts = [], pgFor = null, pgRaf = 0;
+  function pgPoints() {
+    pgPts = [];
+    shownItems.forEach((it, i) => {
+      const f = sefRef(it), h = HILCHOT[f.p[0]], u0 = unit(f.p, it.a), u1 = unit(f.p, it.b), perek = f.pre ? gem(f.p[1]) : '';
+      for (let n = f.lo; n <= f.hi; n++) {
+        const part = n === f.lo && u0.part > 1 ? u0.part : n === f.hi && u1.part && u1.part < u1.n_parts ? u1.part : 0;
+        pgPts.push({ i: i, j: n - f.lo, name: h[2], perek: perek, no: gem(n), word: (HE_UNIT[h[3]] || HE_UNIT.halachot)[0],
+                     part: part ? 'חלק ' + gem(part) : '' });
+      }
+    });
+  }
+  /* the fixed parts, once per text and again whenever its layout changes */
+  function pgLayout() {
+    if (txm.hidden) return;
+    if (pgFor !== shownItems) { pgFor = shownItems; pgPoints(); }
+    const base = txB.scrollTop - txB.getBoundingClientRect().top;
+    const ready = pgPts.length && pgPts.every(p => {
+      const e = document.querySelector('#txt' + p.i + ' .hb[data-j="' + p.j + '"]');
+      if (!e) return false;
+      const b = e.getBoundingClientRect(); p.y = b.top + base; p.end = b.bottom + base;
+      return true;
+    });
+    pg.hidden = pgF.hidden = !ready;
+    if (!ready) return;
+    txm.classList.toggle('noMargin', parseFloat(getComputedStyle(txB).paddingRight) < 50);
+    const a = pgPts[0], z = pgPts[pgPts.length - 1];
+    const at = p => (p.y - a.y) / (z.end - a.y) * 100;
+    const marks = side => '<div class="pgt' + (pgPts.length > 40 ? ' many' : '') + '">' + pgPts.slice(1).map((p, k) =>
+      '<i' + (p.i !== pgPts[k].i ? ' class="pk"' : '') + ' style="' + side + ':' + at(p).toFixed(2) + '%"></i>').join('') + '</div>';
+    const tall = (p, c) => '<div class="pgw ' + c + '"><b>' + esc(p.name) + '</b>' + (p.perek ? '<span>פרק ' + p.perek + '</span>' : '') +
+      '<b>' + p.word + ' ' + p.no + '</b>' + (p.part ? '<span>' + p.part + '</span>' : '') + '</div>';
+    const flat = (p, named) => (named ? esc(p.name) + ' ' : '') + (p.perek ? 'פרק ' + p.perek + ', ' : '') + p.word + ' ' + p.no + (p.part ? ' (' + p.part + ')' : '');
+    pg.innerHTML = '<div class="pgl"><div class="pgfill"></div>' + marks('top') + '<div class="pgn a"></div><div class="pgn z"></div></div>' + tall(a, 'pgs') + tall(z, 'pge');
+    pgF.innerHTML = '<div class="pgfill"></div>' + marks('right') + '<span class="pgs">' + flat(a, true) + '</span><span class="pgc"></span><span class="pge">' + flat(z, z.name !== a.name) + '</span>';
+    pgMove();
+  }
+  /* the moving parts. The reading line slides from the top of the screen to the bottom as the text scrolls,
+     so the first halakha counts as the start and the last as the end */
+  function pgMove() {
+    if (txm.hidden || pg.hidden || !pg.firstChild) return;
+    const max = txB.scrollHeight - txB.clientHeight, s = max > 0 ? Math.min(1, Math.max(0, txB.scrollTop / max)) : 1;
+    const y = txB.scrollTop + s * txB.clientHeight, y0 = pgPts[0].y, y1 = pgPts[pgPts.length - 1].end;
+    const part = Math.min(1, Math.max(0, (y - y0) / (y1 - y0))) * 100;
+    let c = 0; pgPts.forEach((p, k) => { if (p.y <= y + 1) c = k; });
+    const now = pgPts[c], count = (c + 1) + ' of ' + pgPts.length;
+    pg.querySelector('.pgfill').style.height = 'calc(' + part + '% - 3px)';
+    pg.querySelector('.pgn.a').innerHTML = (now.perek ? 'פרק ' + now.perek : '') + '<b>' + now.no + '</b>';
+    pg.querySelector('.pgn.z').innerHTML = '<b>' + count + '</b>' + Math.round(part) + '%';
+    pgF.querySelector('.pgfill').style.width = part + '%';
+    pgF.querySelector('.pgc').innerHTML = '<b>' + (now.perek ? now.perek + ', ' : '') + now.no + '</b><span dir="ltr">' + count + '</span>';
+  }
+  txB.addEventListener('scroll', () => { if (!pgRaf) pgRaf = requestAnimationFrame(() => { pgRaf = 0; pgMove(); }); }, { passive: true });
+  /* each section's size changes when its text arrives, a note opens, the text size changes or the phone turns */
+  const pgSizes = new ResizeObserver(() => pgLayout());
+  pgSizes.observe(txB);
+  new MutationObserver(() => { pgSizes.disconnect(); pgSizes.observe(txB); txB.querySelectorAll('.txit').forEach(s => pgSizes.observe(s)); })
+    .observe(txB, { childList: true });
 
   /* ---- wiring ------------------------------------------------------- */
   let pending = null;
