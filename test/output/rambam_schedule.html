@@ -959,6 +959,7 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
   function setDoneThrough(dayNo, done) {
     const keep = current.filter(r => r.type === 'learn' && (done ? r.dayNo <= dayNo : r.dayNo < dayNo));
     frozen = keep.map(r => ({ iso: r.iso, items: r.items.map(it => [it.p, it.a, it.b]) }));
+    if (done) forgetPlaces(keep);
     saveRecord();
     rebuild();
   }
@@ -1341,7 +1342,7 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
   }
   function letSleep() { if (wakeLock) { const l = wakeLock; wakeLock = null; l.release().catch(() => {}); } }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
-  function closeText() { txm.hidden = true; document.body.style.overflow = ''; letSleep(); }
+  function closeText() { keepPlace(); txm.hidden = true; document.body.style.overflow = ''; letSleep(); }
   document.getElementById('txX').addEventListener('click', closeText);
   txm.addEventListener('click', e => { if (e.target === txm) closeText(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !txm.hidden) closeText(); });
@@ -1350,7 +1351,12 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
   function showText(dayNo, k) {
     const r = current.find(x => x.type === 'learn' && x.dayNo === dayNo);
     if (!r) return;
+    keepPlace();
     shownItems = r.items; shownHs = [];
+    /* back to where the reader left this day, unless they tapped a different perek further on */
+    const left = places().find(x => x.day === dayKey(r.items));
+    goTo = left && (!(k > 0) || left.i === k) ? left : k > 0 ? { i: k, j: 0, at: 0 } : null;
+    moved = false; place = null;
     if (view.Notes) { view.Notes = false; applyView(); }
     document.getElementById('txT').innerHTML = '<bdi lang="he">' + esc(r.heb) + '</bdi>' +
       '<span class="en2">Day ' + r.dayNo + ' · ' + wdOf(r.iso) + ' ' + r.iso + '</span>';
@@ -1389,7 +1395,7 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
         meta.insertAdjacentHTML('beforeend',
           '<br>Begins: <span class="snip">' + esc(words(hs[0], 7, false)) + '</span>' +
           '<br>Ends: <span class="snip">' + esc(words(hs[hs.length - 1], 7, true)) + '</span>');
-        if (k === i) document.getElementById('tx' + i).scrollIntoView();
+        goToPlace();
         shownHs[i] = hs;
         if (view.Notes) openAll(document.getElementById('tx' + i));
         addRv(i);
@@ -1543,6 +1549,46 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
     place = { hb: hb, w: txB.clientWidth, at: (top - b.top) / b.height };
   }
   txB.addEventListener('scroll', notePlace, { passive: true });
+  /* where the reader left each day's text, kept on this device: which halakha, and how far through it.
+     A day is known by its text, so re-pacing the schedule can't point an old place at other text.
+     Ticking a day off forgets its place. */
+  const PLACE_KEY = 'rambam-yad-place-v1', PLACES_MAX = 20;
+  let goTo = null, moved = false, placeTimer = 0;
+  function dayKey(items) { return items.map(it => it.p + ':' + it.a + '-' + it.b).join(','); }
+  function places() {
+    try { const l = JSON.parse(localStorage.getItem(PLACE_KEY) || '[]'); return Array.isArray(l) ? l.filter(x => x && x.day) : []; }
+    catch (e) { return []; }
+  }
+  function savePlaces(l) { try { localStorage.setItem(PLACE_KEY, JSON.stringify(l.slice(0, PLACES_MAX))); } catch (e) { /* ignore */ } }
+  function forgetPlaces(rows) {
+    const gone = new Set(rows.map(r => dayKey(r.items)));
+    savePlaces(places().filter(x => !gone.has(x.day)));
+  }
+  /* save now, if the reader has scrolled since the last save */
+  function keepPlace() {
+    if (!placeTimer) return;
+    clearTimeout(placeTimer); placeTimer = 0;
+    if (!place || !place.hb.isConnected) return;
+    const day = dayKey(shownItems), i = +place.hb.closest('.txit').id.slice(2), j = +place.hb.dataset.j;
+    const rest = places().filter(x => x.day !== day), top = i === 0 && j === 0 && place.at <= 0;
+    savePlaces(top ? rest : [{ day: day, i: i, j: j, at: +Math.max(0, place.at).toFixed(4) }].concat(rest));
+  }
+  txB.addEventListener('scroll', () => {
+    if (moved && !txm.hidden && !placeTimer) placeTimer = setTimeout(keepPlace, 400);
+  }, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') keepPlace(); });
+  window.addEventListener('pagehide', keepPlace);
+  /* the text arrives in pieces and each one shifts the rest, so hold the place until the reader takes over */
+  function goToPlace() {
+    if (!goTo || txm.hidden) return;
+    const hb = document.querySelector('#txt' + goTo.i + ' .hb[data-j="' + goTo.j + '"]');
+    if (!hb) return;
+    const b = (goTo.j === 0 && !(goTo.at > 0) ? hb.closest('.txit') : hb).getBoundingClientRect();
+    txB.scrollTop += b.top - txB.getBoundingClientRect().top + (goTo.at > 0 ? goTo.at * b.height : 0);
+  }
+  function takeOver() { if (!txm.hidden) { moved = true; goTo = null; } }
+  ['pointerdown', 'touchstart', 'wheel'].forEach(t => txm.addEventListener(t, takeOver, { passive: true, capture: true }));
+  document.addEventListener('keydown', takeOver, true);
   window.addEventListener('resize', () => {
     if (txm.hidden || !place || !place.hb.isConnected || place.w === txB.clientWidth) return;
     if (place.at > 0) {
@@ -1675,7 +1721,7 @@ const PWORD = PERAKIM.map(p => p[2].split(',').map(Number));
   }
   txB.addEventListener('scroll', () => { if (!pgRaf) pgRaf = requestAnimationFrame(() => { pgRaf = 0; pgMove(); }); }, { passive: true });
   /* each section's size changes when its text arrives, a note opens, the text size changes or the phone turns */
-  const pgSizes = new ResizeObserver(() => pgLayout());
+  const pgSizes = new ResizeObserver(() => { goToPlace(); pgLayout(); });
   pgSizes.observe(txB);
   new MutationObserver(() => { pgSizes.disconnect(); pgSizes.observe(txB); txB.querySelectorAll('.txit').forEach(s => pgSizes.observe(s)); })
     .observe(txB, { childList: true });
