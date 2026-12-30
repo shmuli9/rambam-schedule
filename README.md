@@ -442,6 +442,9 @@ far it has got. Texts are served cache-first, and a missing one gives up after 2
 - **Where you are in the day.** The day's start (green) and end (red) stay on screen with the halakha being read, how many
   there are, and a mark where each halakha starts (longer for a new perek): in the side margins with the phone sideways,
   in a bar along the bottom otherwise. Progress is counted in words of the Hebrew alone.
+- **Picking up where you left off.** Opening a day's text goes back to the line you had scrolled to, even after the app was
+  closed. The last 20 days read are remembered, each by its text (so re-pacing can't mix them up); ticking a day off
+  forgets its place. Tapping a later perek of the day goes to that perek. Kept on each device, not in the Record.
 - **Updates come before saving.** Browsers neither look for nor switch to a new version while the service worker is busy,
   so the page looks for one first, then saves the library, and pauses saving while a new version comes in.
 - **Text size.** **Aa** at the top of the reading pane sets the Hebrew and English sizes separately (70-200%), notes
